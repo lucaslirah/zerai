@@ -1,0 +1,134 @@
+import { Suspense } from "react";
+import { notFound } from "next/navigation";
+import { prisma } from "@/lib/prisma";
+import { requireMember } from "@/lib/session";
+import { setGroupGameStatus, toggleParticipant } from "@/app/actions/group-games";
+import { GROUP_EDITABLE_STATUSES, STATUS_LABEL, describeActivity } from "@/lib/labels";
+import { steamStoreUrl } from "@/lib/steam";
+import { Avatar, Loading, StatusBadge, timeAgo } from "@/components/ui";
+
+type Props = PageProps<"/g/[groupId]/jogos/[groupGameId]">;
+
+export default function GroupGamePage({ params }: Props) {
+  return (
+    <Suspense fallback={<Loading />}>
+      <GroupGameDetail params={params} />
+    </Suspense>
+  );
+}
+
+async function GroupGameDetail({ params }: Pick<Props, "params">) {
+  const { groupId, groupGameId } = await params;
+  await requireMember(groupId);
+
+  const gg = await prisma.groupGame.findFirst({
+    where: { id: groupGameId, groupId },
+    include: {
+      game: true,
+      createdBy: { select: { name: true } },
+      participants: { select: { userId: true } },
+    },
+  });
+  if (!gg) notFound();
+
+  const [members, history] = await Promise.all([
+    prisma.membership.findMany({
+      where: { groupId },
+      orderBy: { joinedAt: "asc" },
+      include: { user: { select: { id: true, name: true, image: true } } },
+    }),
+    prisma.activity.findMany({
+      where: { groupId, entityId: gg.id },
+      orderBy: { createdAt: "desc" },
+      take: 30,
+      include: { actor: { select: { name: true } } },
+    }),
+  ]);
+  const participantIds = new Set(gg.participants.map((p) => p.userId));
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-col gap-4 sm:flex-row">
+        {gg.game.coverUrl && (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={gg.game.coverUrl} alt="" className="w-full rounded-lg sm:w-72" />
+        )}
+        <div className="space-y-2">
+          <h2 className="text-xl font-bold">{gg.game.name}</h2>
+          <StatusBadge status={gg.status} />
+          <p className="text-sm text-slate-400">
+            Adicionado por {gg.createdBy.name} {timeAgo(gg.createdAt)}
+          </p>
+          {gg.game.steamAppId && (
+            <a href={steamStoreUrl(gg.game.steamAppId)} target="_blank" rel="noopener noreferrer" className="link text-sm">
+              Ver na Steam
+            </a>
+          )}
+          <p className="text-sm text-slate-400">Progresso: calculado a partir da fase 3.</p>
+        </div>
+      </div>
+
+      <section className="card space-y-2">
+        <h3 className="font-semibold">Status</h3>
+        {gg.status === "DROPADO" ? (
+          <p className="text-sm text-slate-400">Jogo dropado por votação.</p>
+        ) : (
+          <div className="flex flex-wrap gap-2">
+            {GROUP_EDITABLE_STATUSES.map((s) => (
+              <form key={s} action={setGroupGameStatus}>
+                <input type="hidden" name="groupGameId" value={gg.id} />
+                <input type="hidden" name="status" value={s} />
+                <button
+                  type="submit"
+                  disabled={s === gg.status}
+                  className={s === gg.status ? "btn-primary" : "btn-secondary"}
+                >
+                  {STATUS_LABEL[s]}
+                </button>
+              </form>
+            ))}
+          </div>
+        )}
+        <p className="text-xs text-slate-500">Dropar ou remover o jogo exigirá votação (fase 2).</p>
+      </section>
+
+      <section className="card space-y-2">
+        <h3 className="font-semibold">Participantes ({participantIds.size})</h3>
+        <p className="text-xs text-slate-500">Clique para incluir ou tirar alguém deste jogo.</p>
+        <div className="flex flex-wrap gap-2">
+          {members.map(({ user }) => {
+            const on = participantIds.has(user.id);
+            return (
+              <form key={user.id} action={toggleParticipant}>
+                <input type="hidden" name="groupGameId" value={gg.id} />
+                <input type="hidden" name="userId" value={user.id} />
+                <button
+                  type="submit"
+                  className={`flex items-center gap-2 rounded-full border px-3 py-1 text-sm ${
+                    on ? "border-emerald-500 bg-emerald-900/40" : "border-slate-700 opacity-60"
+                  }`}
+                >
+                  <Avatar name={user.name} image={user.image} size={20} />
+                  {user.name}
+                  <span>{on ? "✓" : "+"}</span>
+                </button>
+              </form>
+            );
+          })}
+        </div>
+      </section>
+
+      <section className="card space-y-2">
+        <h3 className="font-semibold">Histórico deste jogo</h3>
+        <ul className="space-y-1 text-sm">
+          {history.map((a) => (
+            <li key={a.id}>
+              <span className="font-medium">{a.actor.name}</span> {describeActivity(a)}{" "}
+              <span className="text-slate-500">· {timeAgo(a.createdAt)}</span>
+            </li>
+          ))}
+        </ul>
+      </section>
+    </div>
+  );
+}

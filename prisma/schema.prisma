@@ -1,0 +1,202 @@
+// Modelos de autenticação (User, Session, Account, Verification) gerados por
+// `npx auth@latest generate`. Os modelos do app ficam no fim do arquivo.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model User {
+  id            String                 @id
+  name          String
+  email         String
+  emailVerified Boolean                @default(false)
+  image         String?
+  createdAt     DateTime               @default(now())
+  updatedAt     DateTime               @updatedAt
+  steamId       String?
+  sessions      Session[]
+  accounts      Account[]
+  memberships   Membership[]
+  groupsCreated Group[]
+  groupGames    GroupGame[]
+  participating GroupGameParticipant[]
+  userGames     UserGame[]
+  activities    Activity[]
+
+  @@unique([email])
+  @@map("user")
+}
+
+model Session {
+  id        String   @id
+  expiresAt DateTime
+  token     String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  ipAddress String?
+  userAgent String?
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([token])
+  @@index([userId])
+  @@map("session")
+}
+
+model Account {
+  id                    String    @id
+  accountId             String
+  providerId            String
+  userId                String
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accessToken           String?
+  refreshToken          String?
+  idToken               String?
+  accessTokenExpiresAt  DateTime?
+  refreshTokenExpiresAt DateTime?
+  scope                 String?
+  password              String?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  @@index([userId])
+  @@map("account")
+}
+
+model Verification {
+  id         String   @id
+  identifier String
+  value      String
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([identifier])
+  @@map("verification")
+}
+
+// ---------------------------------------------------------------------------
+// App
+// ---------------------------------------------------------------------------
+
+enum GameStatus {
+  QUERO_JOGAR
+  JOGANDO
+  PAUSADO
+  FINALIZADO
+  DROPADO
+}
+
+model Group {
+  id          String       @id @default(cuid())
+  name        String
+  inviteCode  String       @unique
+  createdAt   DateTime     @default(now())
+  createdBy   User         @relation(fields: [createdById], references: [id])
+  createdById String
+  members     Membership[]
+  games       GroupGame[]
+  activities  Activity[]
+
+  @@map("group")
+}
+
+model Membership {
+  group    Group    @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  groupId  String
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId   String
+  joinedAt DateTime @default(now())
+
+  @@id([groupId, userId])
+  @@index([userId])
+  @@map("membership")
+}
+
+// Jogo do catálogo, compartilhado entre grupos e listas individuais.
+model Game {
+  id          String      @id @default(cuid())
+  name        String
+  coverUrl    String?
+  steamAppId  Int?        @unique
+  multiplayer Boolean     @default(false)
+  createdAt   DateTime    @default(now())
+  groupGames  GroupGame[]
+  userGames   UserGame[]
+
+  @@map("game")
+}
+
+model GroupGame {
+  id           String                 @id @default(cuid())
+  group        Group                  @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  groupId      String
+  game         Game                   @relation(fields: [gameId], references: [id])
+  gameId       String
+  status       GameStatus             @default(QUERO_JOGAR)
+  // Posição na fila do grupo. Menor = maior prioridade.
+  position     Int
+  createdBy    User                   @relation(fields: [createdById], references: [id])
+  createdById  String
+  createdAt    DateTime               @default(now())
+  updatedAt    DateTime               @updatedAt
+  participants GroupGameParticipant[]
+
+  @@unique([groupId, gameId])
+  @@index([groupId, position])
+  @@map("group_game")
+}
+
+model GroupGameParticipant {
+  groupGame   GroupGame @relation(fields: [groupGameId], references: [id], onDelete: Cascade)
+  groupGameId String
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId      String
+
+  @@id([groupGameId, userId])
+  @@map("group_game_participant")
+}
+
+model UserGame {
+  id        String     @id @default(cuid())
+  user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId    String
+  game      Game       @relation(fields: [gameId], references: [id])
+  gameId    String
+  status    GameStatus @default(QUERO_JOGAR)
+  // Posição na fila individual. Menor = maior prioridade.
+  position  Int
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+
+  @@unique([userId, gameId])
+  @@index([userId, position])
+  @@map("user_game")
+}
+
+// Histórico de alterações: quem fez o quê, quando.
+model Activity {
+  id        String   @id @default(cuid())
+  group     Group    @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  groupId   String
+  actor     User     @relation(fields: [actorId], references: [id])
+  actorId   String
+  // Ex.: "group_game.added", "group_game.status", "user_game.moved"
+  action    String
+  // Id do registro afetado (GroupGame, UserGame, Membership...)
+  entityId  String?
+  // Nome do jogo ou outro rótulo legível, guardado para o histórico não
+  // depender de registros que podem mudar.
+  label     String?
+  oldValue  String?
+  newValue  String?
+  createdAt DateTime @default(now())
+
+  @@index([groupId, createdAt])
+  @@map("activity")
+}

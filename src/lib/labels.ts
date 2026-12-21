@@ -1,0 +1,76 @@
+import type { GameStatus } from "@/generated/prisma/enums";
+
+export const STATUS_LABEL: Record<GameStatus, string> = {
+  QUERO_JOGAR: "Quero jogar",
+  JOGANDO: "Jogando",
+  PAUSADO: "Pausado",
+  FINALIZADO: "Finalizado",
+  DROPADO: "Dropado",
+};
+
+/**
+ * Status que qualquer participante pode definir direto num jogo do grupo.
+ * Dropar exige votação (fase 2), por isso fica fora daqui.
+ */
+export const GROUP_EDITABLE_STATUSES: GameStatus[] = [
+  "QUERO_JOGAR",
+  "JOGANDO",
+  "PAUSADO",
+  "FINALIZADO",
+];
+
+export const ALL_STATUSES: GameStatus[] = [
+  "QUERO_JOGAR",
+  "JOGANDO",
+  "PAUSADO",
+  "FINALIZADO",
+  "DROPADO",
+];
+
+export const STATUS_COLOR: Record<GameStatus, string> = {
+  QUERO_JOGAR: "bg-slate-700 text-slate-100",
+  JOGANDO: "bg-emerald-600 text-white",
+  PAUSADO: "bg-amber-500 text-black",
+  FINALIZADO: "bg-sky-600 text-white",
+  DROPADO: "bg-rose-700 text-white",
+};
+
+/** Texto legível para cada tipo de registro do histórico. */
+export function describeActivity(a: {
+  action: string;
+  label: string | null;
+  oldValue: string | null;
+  newValue: string | null;
+}): string {
+  const game = a.label ? `"${a.label}"` : "um jogo";
+  const st = (v: string | null) =>
+    v && v in STATUS_LABEL ? STATUS_LABEL[v as GameStatus] : (v ?? "");
+  switch (a.action) {
+    case "group.created":
+      return `criou o grupo ${a.label ?? ""}`.trim();
+    case "group.joined":
+      return "entrou no grupo";
+    case "group_game.added":
+      return `adicionou ${game} à fila do grupo`;
+    case "group_game.status":
+      return `mudou ${game} de ${st(a.oldValue)} para ${st(a.newValue)}`;
+    case "group_game.moved":
+      return `moveu ${game} da posição ${a.oldValue} para ${a.newValue} na fila do grupo`;
+    case "group_game.participant_added":
+      return `adicionou ${a.newValue} como participante de ${game}`;
+    case "group_game.participant_removed":
+      return `removeu ${a.oldValue} dos participantes de ${game}`;
+    case "user_game.added":
+      return `adicionou ${game} à lista pessoal`;
+    case "user_game.status":
+      return `mudou ${game} da lista pessoal de ${st(a.oldValue)} para ${st(a.newValue)}`;
+    case "user_game.moved":
+      return `moveu ${game} da posição ${a.oldValue} para ${a.newValue} na lista pessoal`;
+    case "user_game.removed":
+      return `removeu ${game} da lista pessoal`;
+    case "user.steam_linked":
+      return "vinculou o perfil Steam";
+    default:
+      return a.action;
+  }
+}

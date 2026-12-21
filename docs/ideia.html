@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Zeraí - Documento de Ideia</title>
+<style>
+  @page { margin: 18mm; }
+  body { font-family: Segoe UI, Arial, sans-serif; font-size: 11pt; line-height: 1.45; color: #222; }
+  h1 { font-size: 24pt; margin-bottom: 0; color: #1b3a6b; }
+  .sub { color: #666; margin-top: 2px; }
+  h2 { color: #1b3a6b; border-bottom: 2px solid #1b3a6b; padding-bottom: 3px; margin-top: 24px; }
+  h3 { margin-bottom: 4px; }
+  table { border-collapse: collapse; width: 100%; margin: 8px 0; }
+  th, td { border: 1px solid #bbb; padding: 5px 8px; text-align: left; vertical-align: top; font-size: 10pt; }
+  th { background: #e8eef7; }
+  .q { background: #fff6dd; border-left: 4px solid #e0a800; padding: 6px 10px; margin: 6px 0; }
+  .ok { background: #e9f7ec; border-left: 4px solid #2e9e4f; padding: 6px 10px; margin: 6px 0; }
+  .box { background: #f4f6fa; border: 1px solid #ccd; padding: 8px 12px; margin: 8px 0; }
+  code { background: #f1f1f1; padding: 0 3px; }
+</style>
+</head>
+<body>
+
+<h1>Zera<span style="color:#2e9e4f">í</span></h1>
+<p class="sub">Documento de ideia, versão 0.4 (fase 1 implementada)</p>
+
+<h2>1. Resumo</h2>
+<p>Site compartilhado por um grupo de 3 a 6 amigos para organizar os jogos que cada um e o grupo querem jogar ou finalizar. Mostra prioridades do grupo e individuais, agenda jogatinas, registra horas e calcula o progresso automaticamente a partir das conquistas e do tempo jogado na Steam. Com isso, o grupo decide se acelera um jogo ou o abandona.</p>
+
+<h2>2. Problema</h2>
+<ul>
+  <li>Os amigos não sabem quais jogos cada um quer priorizar.</li>
+  <li>Não fica claro quais jogos são para jogar em grupo, com quem, e quais são solo.</li>
+  <li>Datas de jogatina e progresso ficam perdidos em conversas no WhatsApp.</li>
+  <li>Jogos em grupo ficam parados sem ninguém perceber, até serem esquecidos.</li>
+  <li>Ninguém sabe dizer com precisão "quanto falta" para zerar um jogo.</li>
+</ul>
+
+<h2>3. Decisões tomadas</h2>
+<div class="ok">
+<table>
+  <tr><th>Tema</th><th>Decisão</th></tr>
+  <tr><td>Permissões</td><td>Todos os membros visualizam, editam, votam e confirmam presença nos jogos do grupo. Cada membro edita só a própria lista individual. Toda alteração registra quem fez e quando.</td></tr>
+  <tr><td>Nome</td><td>Zeraí.</td></tr><tr><td>Remoção ou drop de jogo do grupo</td><td>Exige votação: maioria simples dos participantes, prazo de 7 dias (seção 6).</td></tr>
+  <tr><td>Grupo</td><td>3 a 6 pessoas. Voz pelo Trivo durante o jogo; mensagens e avisos pelo WhatsApp.</td></tr>
+  <tr><td>Participantes por jogo</td><td>Cada jogo do grupo tem seus próprios participantes (2 ou mais), não necessariamente todos os membros.</td></tr>
+  <tr><td>Plataforma</td><td>Foco na Steam. Jogos fora da Steam podem ser cadastrados manualmente.</td></tr>
+  <tr><td>Progresso</td><td>Calculado automaticamente (seção 7), não digitado, para jogos do grupo e individuais. Jogos em grupo têm um progresso único, dos participantes.</td></tr>
+  <tr><td>Prioridade</td><td>Duas filas: prioridade do grupo e prioridade individual de cada membro.</td></tr>
+  <tr><td>Login</td><td>Google para todos. Cada membro vincula o perfil Steam.</td></tr>
+  <tr><td>Hospedagem</td><td>Online desde o início, acessível por link.</td></tr>
+  <tr><td>Stack</td><td>Next.js com TypeScript (seção 10).</td></tr>
+  <tr><td>Pasta local</td><td><code>C:\Users\lucas\Documents\projetos\diario-de-games</code></td></tr>
+</table>
+</div>
+
+<h2>4. Conceitos</h2>
+<ul>
+  <li><b>Jogo do grupo:</b> jogo jogado por um subconjunto de membros (os participantes). Tem status, posição na fila do grupo e um progresso único.</li>
+  <li><b>Jogo individual:</b> jogo da lista pessoal de um membro, com status, prioridade e progresso próprios. Visível para todos.</li>
+  <li><b>Sessão (jogatina):</b> encontro agendado ou realizado de um jogo do grupo, com data, duração, presentes e progresso ao final.</li>
+  <li><b>Marco:</b> conquista da Steam que indica avanço na história (ex.: "Concluir o capítulo 3"). O marco final é a conquista de fim da história.</li>
+  <li><b>Histórico:</b> registro de cada alteração (quem, o quê, quando).</li>
+</ul>
+
+<h2>5. Funcionalidades</h2>
+
+<h3>5.1 MVP</h3>
+<table>
+  <tr><th>Funcionalidade</th><th>Descrição</th></tr>
+  <tr><td>Login</td><td>Google. Cada membro informa o link do perfil Steam.</td></tr>
+  <tr><td>Grupo</td><td>Um grupo com convite por link, que pode ser enviado no WhatsApp.</td></tr>
+  <tr><td>Cadastro de jogo</td><td>Busca por nome na loja Steam (capa e dados automáticos) ou cadastro manual.</td></tr>
+  <tr><td>Lista do grupo</td><td>Fila ordenável com status: Quero jogar, Jogando, Pausado, Finalizado, Dropado. Cada jogo mostra seus participantes.</td></tr>
+  <tr><td>Lista individual</td><td>Mesma estrutura, por membro, com prioridade própria.</td></tr>
+  <tr><td>Votação</td><td>Interesse nos jogos candidatos (ajuda a ordenar a fila) e votação para remover ou dropar um jogo.</td></tr>
+  <tr><td>Agendamento</td><td>Sessão futura com data e hora. Participantes confirmam presença (vou / talvez / não vou).</td></tr>
+  <tr><td>Registro de sessão</td><td>Ao fim da jogatina: duração e quem jogou. O progresso é recalculado.</td></tr>
+  <tr><td>Progresso automático</td><td>Conquistas e tempo jogado na Steam (seção 7).</td></tr>
+  <tr><td>Histórico de alterações</td><td>Feed "Lucas agendou uma sessão de X para sexta, 21h", por jogo e geral.</td></tr>
+  <tr><td>Painel de acompanhamento</td><td>Ver seção 8.</td></tr>
+  <tr><td>Compartilhar no WhatsApp</td><td>Botão que gera mensagem pronta da sessão agendada ou do resumo da semana (link <code>wa.me</code>).</td></tr>
+</table>
+
+<h3>5.2 Segunda etapa</h3>
+<table>
+  <tr><th>Funcionalidade</th><th>Descrição</th></tr>
+  <tr><td>Importar biblioteca Steam</td><td>Importar jogos de cada membro e mostrar quais jogos multiplayer os participantes já possuem.</td></tr>
+  <tr><td>Calendário</td><td>Exportar sessões para Google Calendar (arquivo .ics), com lembrete do próprio calendário.</td></tr>
+  <tr><td>Login com Steam</td><td>Opcional, via Steam OpenID.</td></tr>
+</table>
+
+<h3>5.3 Ideias futuras</h3>
+<ul>
+  <li>Estatísticas: horas por mês, jogos finalizados por ano, presença por membro.</li>
+  <li>Sugestão de horário com base na disponibilidade de cada membro.</li>
+  <li>Lembretes automáticos no WhatsApp (exige API paga do WhatsApp Business).</li>
+  <li>PWA para instalar no celular.</li>
+</ul>
+
+<h2>6. Regra de votação para remover ou dropar</h2>
+<ul>
+  <li>Qualquer participante abre uma proposta de remoção ou drop de um jogo do grupo.</li>
+  <li>Votam os participantes daquele jogo. A proposta é aprovada com maioria simples (mais da metade).</li>
+  <li>A proposta expira em 7 dias se não atingir maioria.</li>
+  <li>O resultado fica no histórico. Um jogo dropado pode voltar para a fila.</li>
+</ul>
+<p>Prazos e maioria são sugestões e ficam configuráveis por grupo.</p>
+
+<h2>7. Cálculo automático de progresso</h2>
+
+<h3>7.1 Fontes de dados</h3>
+<table>
+  <tr><th>Fonte</th><th>O que fornece</th></tr>
+  <tr><td>Steam Web API: <code>GetSchemaForGame</code></td><td>Lista de conquistas do jogo, com nome e descrição.</td></tr>
+  <tr><td>Steam Web API: <code>GetPlayerAchievements</code></td><td>Conquistas desbloqueadas por cada jogador, com data e hora do desbloqueio.</td></tr>
+  <tr><td>Steam Web API: <code>GetGlobalAchievementPercentagesForApp</code></td><td>Porcentagem de jogadores que obteve cada conquista.</td></tr>
+  <tr><td>Steam Web API: <code>GetOwnedGames</code></td><td>Horas jogadas por jogador.</td></tr>
+  <tr><td>Sessões registradas no app</td><td>Horas jogadas em grupo.</td></tr>
+  <tr><td>Tempo estimado para zerar</td><td>Horas da história principal (HowLongToBeat ou valor informado uma vez pelo grupo).</td></tr>
+</table>
+
+<h3>7.2 Configuração do jogo (feita uma vez)</h3>
+<ol>
+  <li>O app sugere os marcos automaticamente: conquistas cuja descrição contém termos como "capítulo", "ato", "chapter", "act", "complete", "finish", "ending", ordenadas da maior para a menor porcentagem global.</li>
+  <li>A conquista de história com menor porcentagem global é sugerida como marco final.</li>
+  <li>Um participante confirma ou ajusta os marcos. A alteração fica no histórico.</li>
+</ol>
+
+<h3>7.3 Fórmula</h3>
+<div class="box">
+<p><b>a) Por marcos (principal):</b> cada marco recebe um peso proporcional à sua posição na história. Se o jogo tem 10 capítulos e o grupo concluiu o 4º, o progresso por marcos é 40%.</p>
+<p><b>b) Interpolação por tempo:</b> entre um marco e o próximo, o progresso avança conforme as horas jogadas desde o último marco, comparadas ao tempo médio entre marcos (estimado pelo tempo total para zerar). Esse avanço nunca ultrapassa o valor do próximo marco.</p>
+<p><b>c) Fim:</b> o marco final desbloqueado define 100% e sugere mudar o status para Finalizado.</p>
+<p><b>d) Sem marcos:</b> para jogos sem conquistas de história, ou fora da Steam, o progresso é horas jogadas ÷ tempo estimado para zerar, limitado a 95% até o grupo marcar como finalizado.</p>
+</div>
+
+<h3>7.4 Progresso do grupo</h3>
+<ul>
+  <li>Contam apenas conquistas desbloqueadas <b>durante as sessões do grupo</b> (pela data e hora do desbloqueio). Assim, uma campanha que alguém fez sozinho antes não infla o progresso do grupo.</li>
+  <li>O marco é considerado alcançado quando qualquer participante presente na sessão o desbloqueia, pois em coop todos avançam juntos na mesma campanha.</li>
+  <li>As horas consideradas são as horas das sessões do grupo.</li>
+</ul>
+
+<h3>7.5 Limitações</h3>
+<ul>
+  <li>O perfil Steam de cada membro precisa ter os detalhes de jogos públicos.</li>
+  <li>Alguns jogos não têm conquistas de história. Nesses casos vale o cálculo por tempo.</li>
+  <li>A HowLongToBeat não tem API oficial; bibliotecas não oficiais podem parar de funcionar. Por isso o grupo pode informar o tempo estimado manualmente.</li>
+  <li>A Steam atualiza conquistas com algum atraso. O recálculo roda ao registrar a sessão e periodicamente.</li>
+  <li>O grupo pode corrigir o progresso manualmente em casos excepcionais, com registro no histórico.</li>
+</ul>
+
+<h2>8. Acompanhamento (acelerar ou dropar)</h2>
+<p>Para cada jogo do grupo com status Jogando, o painel mostra:</p>
+<ul>
+  <li>Progresso atual e gráfico da evolução por sessão.</li>
+  <li>Data da última sessão e dias sem jogar.</li>
+  <li>Ritmo médio: % de progresso por sessão e por hora.</li>
+  <li>Estimativa de sessões e horas restantes para finalizar, no ritmo atual.</li>
+  <li>Alerta "parado há mais de N dias" (configurável, ex.: 14), com atalho para agendar sessão ou abrir votação de drop.</li>
+</ul>
+
+<h2>9. Modelo de dados (rascunho)</h2>
+<table>
+  <tr><th>Entidade</th><th>Campos principais</th></tr>
+  <tr><td>Usuário</td><td>id, nome, avatar, steam_id</td></tr>
+  <tr><td>Grupo</td><td>id, nome, código de convite, dias para alerta, regras de votação</td></tr>
+  <tr><td>Membro</td><td>grupo, usuário, data de entrada</td></tr>
+  <tr><td>Jogo</td><td>id, nome, capa, steam_app_id, multiplayer, horas estimadas para zerar</td></tr>
+  <tr><td>Marco</td><td>jogo, nome da conquista na Steam, ordem, peso, é final (sim/não)</td></tr>
+  <tr><td>Jogo do grupo</td><td>grupo, jogo, status, posição na fila, progresso calculado, criado por</td></tr>
+  <tr><td>Participante</td><td>jogo do grupo, usuário</td></tr>
+  <tr><td>Jogo individual</td><td>usuário, jogo, status, prioridade, progresso calculado</td></tr>
+  <tr><td>Voto de interesse</td><td>jogo do grupo, usuário, nível</td></tr>
+  <tr><td>Proposta de remoção</td><td>jogo do grupo, autor, tipo (remover/dropar), expira em, resultado</td></tr>
+  <tr><td>Voto de proposta</td><td>proposta, usuário, a favor/contra</td></tr>
+  <tr><td>Sessão</td><td>jogo do grupo, início, fim, duração, progresso antes/depois, notas, status</td></tr>
+  <tr><td>Presença</td><td>sessão, usuário, resposta, compareceu</td></tr>
+  <tr><td>Conquista desbloqueada</td><td>usuário, jogo, conquista, data e hora (cache da Steam)</td></tr>
+  <tr><td>Histórico</td><td>usuário, entidade, id, campo, valor antigo, valor novo, data</td></tr>
+</table>
+
+<h2>10. Stack e hospedagem</h2>
+<table>
+  <tr><th>Camada</th><th>Escolha</th><th>Motivo</th></tr>
+  <tr><td>Aplicação</td><td>Next.js (React) com TypeScript</td><td>Front e back no mesmo projeto, dentro da stack JavaScript.</td></tr>
+  <tr><td>Banco de dados</td><td>PostgreSQL no Supabase ou Neon (gratuito)</td><td>Relacional, adequado ao modelo acima.</td></tr>
+  <tr><td>ORM</td><td>Prisma 7</td><td>Migrações e tipos gerados a partir do esquema.</td></tr>
+  <tr><td>Autenticação</td><td>Better Auth (Google)</td><td>Sem senha própria para gerenciar. Substituiu o Auth.js, cuja versão para Next.js 16 ainda está em beta.</td></tr>
+  <tr><td>Interface</td><td>Tailwind CSS</td><td>Responsivo, sem biblioteca de componentes por enquanto.</td></tr>
+  <tr><td>Tarefas periódicas</td><td>Vercel Cron</td><td>Sincronizar conquistas e recalcular progresso.</td></tr>
+  <tr><td>Hospedagem</td><td>Vercel (gratuito)</td><td>Deploy automático a cada push no GitHub.</td></tr>
+</table>
+<p>A chave da Steam Web API fica em variável de ambiente no servidor. Custo estimado: zero nos planos gratuitos.</p>
+
+<h2>11. Status da fase 1</h2>
+<div class="ok">
+<p>Implementada em <code>C:\Users\lucas\Documents\projetos\diario-de-games</code>: login Google, grupos com convite por link (com botão de WhatsApp), vínculo do perfil Steam, busca de jogos na loja Steam ou cadastro manual, fila do grupo com participantes, status e reordenação, listas individuais e histórico de alterações.</p>
+<p>Simplificações: a fila é reordenada com botões de subir e descer, sem arrastar e soltar. Dropar ou remover jogo do grupo fica para a fase 2, junto com a votação.</p>
+</div>
+
+<h2>12. Roadmap</h2>
+<table>
+  <tr><th>Fase</th><th>Entrega</th></tr>
+  <tr><td>1</td><td>Projeto no ar na Vercel: login Google, grupo com convite, vínculo do perfil Steam, cadastro de jogo com busca Steam, listas do grupo e individual com participantes, histórico.</td></tr>
+  <tr><td>2</td><td>Sessões (agendar, confirmar presença, registrar), votação de interesse e de remoção, botão de compartilhar no WhatsApp.</td></tr>
+  <tr><td>3</td><td>Progresso automático: sincronização de conquistas, configuração de marcos, cálculo por marcos e tempo.</td></tr>
+  <tr><td>4</td><td>Painel de acompanhamento (ritmo, dias parado, alerta de drop).</td></tr>
+  <tr><td>5</td><td>Importação de biblioteca, exportação para calendário, estatísticas.</td></tr>
+</table>
+
+</body>
+</html>

@@ -1,0 +1,121 @@
+import { Suspense } from "react";
+import Link from "next/link";
+import { prisma } from "@/lib/prisma";
+import { requireMember } from "@/lib/session";
+import { addGroupGame, moveGroupGame } from "@/app/actions/group-games";
+import { GameSearchForm } from "@/components/game-search-form";
+import { InviteLink } from "@/components/invite-link";
+import { Avatar, Cover, Loading, StatusBadge } from "@/components/ui";
+
+const ACTIVE = ["QUERO_JOGAR", "JOGANDO", "PAUSADO"] as const;
+
+export default function GroupQueuePage({ params }: PageProps<"/g/[groupId]">) {
+  return (
+    <Suspense fallback={<Loading />}>
+      <GroupQueue params={params} />
+    </Suspense>
+  );
+}
+
+async function GroupQueue({ params }: Pick<PageProps<"/g/[groupId]">, "params">) {
+  const { groupId } = await params;
+  const { group } = await requireMember(groupId);
+
+  const games = await prisma.groupGame.findMany({
+    where: { groupId },
+    orderBy: { position: "asc" },
+    include: {
+      game: true,
+      participants: { include: { user: { select: { id: true, name: true, image: true } } } },
+    },
+  });
+  const active = games.filter((g) => (ACTIVE as readonly string[]).includes(g.status));
+  const done = games.filter((g) => !(ACTIVE as readonly string[]).includes(g.status));
+
+  return (
+    <div className="space-y-6">
+      <section className="card space-y-2">
+        <h2 className="font-semibold">Adicionar à fila do grupo</h2>
+        <GameSearchForm action={addGroupGame} hidden={{ groupId }} />
+      </section>
+
+      <section className="space-y-2">
+        <h2 className="font-semibold">Fila ({active.length})</h2>
+        {active.length === 0 && (
+          <p className="text-slate-400">Nenhum jogo na fila. Busque um jogo acima.</p>
+        )}
+        <ol className="space-y-2">
+          {active.map((gg, i) => (
+            <li key={gg.id} className="card flex items-center gap-3">
+              <span className="w-6 text-center text-lg font-bold text-slate-500">{i + 1}</span>
+              <Cover url={gg.game.coverUrl} name={gg.game.name} />
+              <div className="min-w-0 flex-1 space-y-1">
+                <Link href={`/g/${groupId}/jogos/${gg.id}`} className="block truncate font-medium hover:underline">
+                  {gg.game.name}
+                </Link>
+                <div className="flex flex-wrap items-center gap-2">
+                  <StatusBadge status={gg.status} />
+                  <div className="flex -space-x-1">
+                    {gg.participants.map((p) => (
+                      <Avatar key={p.userId} name={p.user.name} image={p.user.image} size={22} />
+                    ))}
+                  </div>
+                  {gg.participants.length < 2 && (
+                    <span className="text-xs text-amber-400">precisa de mais participantes</span>
+                  )}
+                </div>
+              </div>
+              <div className="flex flex-col">
+                <MoveButton id={gg.id} direction="up" disabled={i === 0} />
+                <MoveButton id={gg.id} direction="down" disabled={i === active.length - 1} />
+              </div>
+            </li>
+          ))}
+        </ol>
+      </section>
+
+      {done.length > 0 && (
+        <section className="space-y-2">
+          <h2 className="font-semibold text-slate-400">Finalizados e dropados</h2>
+          <ul className="space-y-2">
+            {done.map((gg) => (
+              <li key={gg.id} className="card flex items-center gap-3 opacity-80">
+                <Cover url={gg.game.coverUrl} name={gg.game.name} />
+                <Link href={`/g/${groupId}/jogos/${gg.id}`} className="flex-1 hover:underline">
+                  {gg.game.name}
+                </Link>
+                <StatusBadge status={gg.status} />
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      <section className="card space-y-2">
+        <h2 className="font-semibold">Convidar amigos</h2>
+        <InviteLink
+          code={group.inviteCode}
+          groupName={group.name}
+          baseUrl={process.env.BETTER_AUTH_URL ?? "http://localhost:3000"}
+        />
+      </section>
+    </div>
+  );
+}
+
+function MoveButton({ id, direction, disabled }: { id: string; direction: "up" | "down"; disabled: boolean }) {
+  return (
+    <form action={moveGroupGame}>
+      <input type="hidden" name="groupGameId" value={id} />
+      <input type="hidden" name="direction" value={direction} />
+      <button
+        type="submit"
+        disabled={disabled}
+        className="btn-icon"
+        aria-label={direction === "up" ? "Subir na fila" : "Descer na fila"}
+      >
+        {direction === "up" ? "▲" : "▼"}
+      </button>
+    </form>
+  );
+}
