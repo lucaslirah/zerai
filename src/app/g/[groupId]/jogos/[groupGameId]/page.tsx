@@ -4,6 +4,11 @@ import { prisma } from "@/lib/prisma";
 import { requireMember } from "@/lib/session";
 import { setGroupGameCover, setGroupGameStatus, toggleParticipant } from "@/app/actions/group-games";
 import { CoverPicker } from "@/components/cover-picker";
+import { registerSession, scheduleSession } from "@/app/actions/sessions";
+import { findSessions, groupMembers } from "@/lib/sessions";
+import { formatDuration } from "@/lib/datetime";
+import { SessionCard } from "@/components/session-card";
+import { RegisterSessionForm, ScheduleSessionForm } from "@/components/session-forms";
 import { GROUP_EDITABLE_STATUSES, STATUS_LABEL, describeActivity } from "@/lib/labels";
 import { steamStoreUrl } from "@/lib/steam";
 import { Avatar, Loading, StatusBadge, timeAgo } from "@/components/ui";
@@ -20,7 +25,7 @@ export default function GroupGamePage({ params }: Props) {
 
 async function GroupGameDetail({ params }: Pick<Props, "params">) {
   const { groupId, groupGameId } = await params;
-  await requireMember(groupId);
+  const { user } = await requireMember(groupId);
 
   const gg = await prisma.groupGame.findFirst({
     where: { id: groupGameId, groupId },
@@ -46,6 +51,19 @@ async function GroupGameDetail({ params }: Pick<Props, "params">) {
     }),
   ]);
   const participantIds = new Set(gg.participants.map((p) => p.userId));
+  const now = new Date();
+  const [sessions, memberOptions, played] = await Promise.all([
+    findSessions({ groupGameId: gg.id, status: { in: ["AGENDADA", "REALIZADA"] } }, "desc", 20),
+    groupMembers(groupId),
+    prisma.gameSession.aggregate({
+      where: { groupGameId: gg.id, status: "REALIZADA" },
+      _sum: { durationMinutes: true },
+      _count: true,
+    }),
+  ]);
+  const openSessions = sessions.filter((s) => s.status === "AGENDADA").reverse();
+  const pastSessions = sessions.filter((s) => s.status === "REALIZADA").slice(0, 5);
+  const isActive = ["QUERO_JOGAR", "JOGANDO", "PAUSADO"].includes(gg.status);
 
   return (
     <div className="space-y-6">
@@ -126,6 +144,40 @@ async function GroupGameDetail({ params }: Pick<Props, "params">) {
             );
           })}
         </div>
+      </section>
+
+      <section className="space-y-2">
+        <h3 className="font-semibold">Jogatinas</h3>
+        <p className="text-sm text-slate-400">
+          {played._count === 0
+            ? "Nenhuma jogatina registrada ainda."
+            : `${played._count} ${played._count === 1 ? "jogatina" : "jogatinas"} · ${formatDuration(played._sum.durationMinutes ?? 0)} jogadas em grupo`}
+        </p>
+        {openSessions.map((s) => (
+          <SessionCard key={s.id} session={s} userId={user.id} members={memberOptions} showGame={false} now={now} />
+        ))}
+        {isActive && (
+          <details className="card" open={openSessions.length === 0}>
+            <summary className="cursor-pointer font-medium">Agendar jogatina</summary>
+            <div className="space-y-3 pt-3">
+              <ScheduleSessionForm action={scheduleSession} groupGameId={gg.id} />
+              <details className="rounded-lg border border-slate-700 p-3">
+                <summary className="cursor-pointer text-sm font-medium">Registrar uma jogatina que já aconteceu</summary>
+                <div className="pt-3">
+                  <RegisterSessionForm
+                    action={registerSession}
+                    groupGameId={gg.id}
+                    members={memberOptions}
+                    defaultPlayers={[...participantIds]}
+                  />
+                </div>
+              </details>
+            </div>
+          </details>
+        )}
+        {pastSessions.map((s) => (
+          <SessionCard key={s.id} session={s} userId={user.id} members={memberOptions} showGame={false} now={now} />
+        ))}
       </section>
 
       <section className="card space-y-2">

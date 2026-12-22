@@ -6,6 +6,7 @@ import { addGroupGame, moveGroupGame } from "@/app/actions/group-games";
 import { GameSearchForm } from "@/components/game-search-form";
 import { InviteLink } from "@/components/invite-link";
 import { Avatar, Cover, Loading, StatusBadge } from "@/components/ui";
+import { formatSessionDateRelative } from "@/lib/datetime";
 
 const ACTIVE = ["QUERO_JOGAR", "JOGANDO", "PAUSADO"] as const;
 
@@ -29,6 +30,15 @@ async function GroupQueue({ params }: Pick<PageProps<"/g/[groupId]">, "params">)
       participants: { include: { user: { select: { id: true, name: true, image: true } } } },
     },
   });
+  // Próxima jogatina agendada de cada jogo.
+  const now = new Date();
+  const upcoming = await prisma.gameSession.findMany({
+    where: { groupId, status: "AGENDADA", startsAt: { gt: now } },
+    orderBy: { startsAt: "asc" },
+    select: { groupGameId: true, startsAt: true },
+  });
+  const nextSession = new Map<string, Date>();
+  for (const s of upcoming) if (!nextSession.has(s.groupGameId)) nextSession.set(s.groupGameId, s.startsAt);
   const active = games.filter((g) => (ACTIVE as readonly string[]).includes(g.status));
   const done = games.filter((g) => !(ACTIVE as readonly string[]).includes(g.status));
 
@@ -60,6 +70,11 @@ async function GroupQueue({ params }: Pick<PageProps<"/g/[groupId]">, "params">)
                       <Avatar key={p.userId} name={p.user.name} image={p.user.image} size={22} />
                     ))}
                   </div>
+                  {nextSession.has(gg.id) && (
+                    <Link href={`/g/${groupId}/jogatinas`} className="text-xs text-emerald-400 hover:underline">
+                      📅 {formatSessionDateRelative(nextSession.get(gg.id)!, now)}
+                    </Link>
+                  )}
                   {gg.participants.length < 2 && (
                     <span className="text-xs text-amber-400">precisa de mais participantes</span>
                   )}

@@ -19,6 +19,7 @@ async function GroupHeader({ params }: Pick<LayoutProps<"/g/[groupId]">, "params
   const base = `/g/${group.id}`;
   const tabs = [
     { href: base, label: "Fila do grupo" },
+    { href: `${base}/jogatinas`, label: "Jogatinas" },
     { href: `${base}/membros/${user.id}`, label: "Minha lista" },
     { href: `${base}/membros`, label: "Membros" },
     { href: `${base}/historico`, label: "Histórico" },

@@ -1,4 +1,5 @@
-import type { GameStatus } from "@/generated/prisma/enums";
+import type { GameStatus, Rsvp } from "@/generated/prisma/enums";
+import { formatDuration, formatSessionDate } from "./datetime";
 
 export const STATUS_LABEL: Record<GameStatus, string> = {
   QUERO_JOGAR: "Quero jogar",
@@ -34,6 +35,20 @@ export const STATUS_COLOR: Record<GameStatus, string> = {
   FINALIZADO: "bg-sky-600 text-white",
   DROPADO: "bg-rose-700 text-white",
 };
+
+export const RSVP_LABEL: Record<Rsvp, string> = {
+  VOU: "Vou",
+  TALVEZ: "Talvez",
+  NAO_VOU: "Não vou",
+};
+
+export const RSVPS: Rsvp[] = ["VOU", "TALVEZ", "NAO_VOU"];
+
+/** Data guardada no histórico como ISO; mostra "sexta, 26/12 às 21h". */
+function when(iso: string | null) {
+  const d = iso ? new Date(iso) : null;
+  return d && !Number.isNaN(d.getTime()) ? formatSessionDate(d) : "";
+}
 
 /** Texto legível para cada tipo de registro do histórico. */
 export function describeActivity(a: {
@@ -76,6 +91,19 @@ export function describeActivity(a: {
       return `moveu ${game} da posição ${a.oldValue} para ${a.newValue} na lista pessoal`;
     case "user_game.removed":
       return `removeu ${game} da lista pessoal`;
+    case "session.scheduled":
+      return `agendou uma jogatina de ${game} para ${when(a.newValue)}`;
+    case "session.cancelled":
+      return `cancelou a jogatina de ${game} de ${when(a.oldValue)}`;
+    case "session.rsvp": {
+      const [iso, answer] = (a.newValue ?? "").split("|");
+      const text = answer === "VOU" ? "confirmou presença" : answer === "TALVEZ" ? "respondeu talvez" : "avisou que não vai";
+      return `${text} na jogatina de ${game} de ${when(iso)}`;
+    }
+    case "session.registered": {
+      const [iso, minutes] = (a.newValue ?? "").split("|");
+      return `registrou ${formatDuration(Number(minutes))} de ${game} na jogatina de ${when(iso)}`;
+    }
     case "user.steam_linked":
       return "vinculou o perfil Steam";
     default:

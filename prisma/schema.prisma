@@ -25,6 +25,8 @@ model User {
   groupsCreated Group[]
   groupGames    GroupGame[]
   participating GroupGameParticipant[]
+  sessionsCreated GameSession[]
+  attendances   SessionAttendance[]
   userGames     UserGame[]
   activities    Activity[]
 
@@ -101,6 +103,7 @@ model Group {
   createdById String
   members     Membership[]
   games       GroupGame[]
+  sessions    GameSession[]
   activities  Activity[]
 
   @@map("group")
@@ -146,6 +149,7 @@ model GroupGame {
   createdAt    DateTime               @default(now())
   updatedAt    DateTime               @updatedAt
   participants GroupGameParticipant[]
+  sessions     GameSession[]
 
   @@unique([groupId, gameId])
   @@index([groupId, position])
@@ -199,4 +203,59 @@ model Activity {
 
   @@index([groupId, createdAt])
   @@map("activity")
+}
+
+// ---------------------------------------------------------------------------
+// Fase 2: jogatinas
+// ---------------------------------------------------------------------------
+
+enum SessionStatus {
+  AGENDADA
+  REALIZADA
+  CANCELADA
+}
+
+enum Rsvp {
+  VOU
+  TALVEZ
+  NAO_VOU
+}
+
+// Jogatina de um jogo do grupo. "Session" já é o modelo de login.
+model GameSession {
+  id              String              @id @default(cuid())
+  group           Group               @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  groupId         String
+  groupGame       GroupGame           @relation(fields: [groupGameId], references: [id], onDelete: Cascade)
+  groupGameId     String
+  // Início agendado ou, para sessões registradas depois, o início real.
+  startsAt        DateTime
+  // Preenchida ao registrar a sessão.
+  durationMinutes Int?
+  status          SessionStatus       @default(AGENDADA)
+  notes           String?
+  createdBy       User                @relation(fields: [createdById], references: [id])
+  createdById     String
+  createdAt       DateTime            @default(now())
+  updatedAt       DateTime            @updatedAt
+  attendances     SessionAttendance[]
+
+  @@index([groupId, startsAt])
+  @@index([groupGameId, startsAt])
+  @@map("game_session")
+}
+
+model SessionAttendance {
+  session   GameSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  sessionId String
+  user      User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId    String
+  // Resposta antes da sessão.
+  rsvp      Rsvp?
+  // Quem jogou de fato, marcado ao registrar.
+  attended  Boolean     @default(false)
+
+  @@id([sessionId, userId])
+  @@index([userId])
+  @@map("session_attendance")
 }
