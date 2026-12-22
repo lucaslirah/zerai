@@ -7,6 +7,9 @@ import { GameSearchForm } from "@/components/game-search-form";
 import { InviteLink } from "@/components/invite-link";
 import { Avatar, Cover, Loading, StatusBadge } from "@/components/ui";
 import { formatSessionDateRelative } from "@/lib/datetime";
+import { after } from "next/server";
+import { expireProposals } from "@/lib/proposals";
+import { InterestButton } from "@/components/vote-panels";
 
 const ACTIVE = ["QUERO_JOGAR", "JOGANDO", "PAUSADO"] as const;
 
@@ -20,7 +23,9 @@ export default function GroupQueuePage({ params }: PageProps<"/g/[groupId]">) {
 
 async function GroupQueue({ params }: Pick<PageProps<"/g/[groupId]">, "params">) {
   const { groupId } = await params;
-  const { group } = await requireMember(groupId);
+  const { group, user } = await requireMember(groupId);
+  // Fecha votações vencidas depois de responder, sem atrasar a página.
+  after(() => expireProposals(groupId));
 
   const games = await prisma.groupGame.findMany({
     where: { groupId },
@@ -28,6 +33,8 @@ async function GroupQueue({ params }: Pick<PageProps<"/g/[groupId]">, "params">)
     include: {
       game: true,
       participants: { include: { user: { select: { id: true, name: true, image: true } } } },
+      interest: { select: { userId: true } },
+      proposals: { where: { status: "ABERTA", expiresAt: { gt: new Date() } }, select: { kind: true } },
     },
   });
   // Próxima jogatina agendada de cada jogo.
@@ -70,6 +77,17 @@ async function GroupQueue({ params }: Pick<PageProps<"/g/[groupId]">, "params">)
                       <Avatar key={p.userId} name={p.user.name} image={p.user.image} size={22} />
                     ))}
                   </div>
+                  <InterestButton
+                    groupGameId={gg.id}
+                    count={gg.interest.length}
+                    mine={gg.interest.some((i) => i.userId === user.id)}
+                    compact
+                  />
+                  {gg.proposals[0] && (
+                    <Link href={`/g/${groupId}/jogos/${gg.id}`} className="text-xs text-amber-400 hover:underline">
+                      🗳️ votação para {gg.proposals[0].kind === "REMOVER" ? "remover" : "dropar"}
+                    </Link>
+                  )}
                   {nextSession.has(gg.id) && (
                     <Link href={`/g/${groupId}/jogatinas`} className="text-xs text-emerald-400 hover:underline">
                       📅 {formatSessionDateRelative(nextSession.get(gg.id)!, now)}

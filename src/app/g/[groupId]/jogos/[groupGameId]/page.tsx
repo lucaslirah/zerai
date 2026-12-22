@@ -4,6 +4,10 @@ import { prisma } from "@/lib/prisma";
 import { requireMember } from "@/lib/session";
 import { setGroupGameCover, setGroupGameStatus, toggleParticipant } from "@/app/actions/group-games";
 import { CoverPicker } from "@/components/cover-picker";
+import { restoreGroupGame } from "@/app/actions/votes";
+import { after } from "next/server";
+import { expireProposals } from "@/lib/proposals";
+import { InterestSection, ProposalSection } from "@/components/vote-panels";
 import { registerSession, scheduleSession } from "@/app/actions/sessions";
 import { findSessions, groupMembers } from "@/lib/sessions";
 import { formatDuration } from "@/lib/datetime";
@@ -26,6 +30,8 @@ export default function GroupGamePage({ params }: Props) {
 async function GroupGameDetail({ params }: Pick<Props, "params">) {
   const { groupId, groupGameId } = await params;
   const { user } = await requireMember(groupId);
+  // Fecha votações vencidas depois de responder, sem atrasar a página.
+  after(() => expireProposals(groupId));
 
   const gg = await prisma.groupGame.findFirst({
     where: { id: groupGameId, groupId },
@@ -64,6 +70,16 @@ async function GroupGameDetail({ params }: Pick<Props, "params">) {
   const openSessions = sessions.filter((s) => s.status === "AGENDADA").reverse();
   const pastSessions = sessions.filter((s) => s.status === "REALIZADA").slice(0, 5);
   const isActive = ["QUERO_JOGAR", "JOGANDO", "PAUSADO"].includes(gg.status);
+  const person = { select: { id: true, name: true, image: true } } as const;
+  const [interest, proposal] = await Promise.all([
+    prisma.interestVote.findMany({ where: { groupGameId: gg.id }, orderBy: { createdAt: "asc" }, include: { user: person } }),
+    prisma.gameProposal.findFirst({
+      where: { groupGameId: gg.id, status: "ABERTA", expiresAt: { gt: now } },
+      include: { createdBy: { select: { name: true } }, votes: { include: { user: person } } },
+    }),
+  ]);
+  // Votam os participantes; sem participantes, todos os membros.
+  const voters = (participantIds.size > 0 ? members.filter((m) => participantIds.has(m.userId)) : members).map((m) => m.user);
 
   return (
     <div className="space-y-6">
@@ -99,7 +115,15 @@ async function GroupGameDetail({ params }: Pick<Props, "params">) {
       <section className="card space-y-2">
         <h3 className="font-semibold">Status</h3>
         {gg.status === "DROPADO" ? (
-          <p className="text-sm text-slate-400">Jogo dropado por votação.</p>
+          <div className="flex flex-wrap items-center gap-2">
+            <p className="text-sm text-slate-400">Dropado por votação do grupo.</p>
+            <form action={restoreGroupGame}>
+              <input type="hidden" name="groupGameId" value={gg.id} />
+              <button type="submit" className="btn-secondary">
+                Voltar para a fila
+              </button>
+            </form>
+          </div>
         ) : (
           <div className="flex flex-wrap gap-2">
             {GROUP_EDITABLE_STATUSES.map((s) => (
@@ -117,7 +141,7 @@ async function GroupGameDetail({ params }: Pick<Props, "params">) {
             ))}
           </div>
         )}
-        <p className="text-xs text-slate-500">Dropar ou remover o jogo exigirá votação (fase 2).</p>
+        {gg.status !== "DROPADO" && <p className="text-xs text-slate-500">Para dropar ou remover, abra uma votação mais abaixo.</p>}
       </section>
 
       <section className="card space-y-2">
@@ -146,6 +170,7 @@ async function GroupGameDetail({ params }: Pick<Props, "params">) {
         </div>
       </section>
 
+      <InterestSection groupGameId={gg.id} people={interest.map((i) => i.user)} userId={user.id} />
       <section className="space-y-2">
         <h3 className="font-semibold">Jogatinas</h3>
         <p className="text-sm text-slate-400">
@@ -180,6 +205,13 @@ async function GroupGameDetail({ params }: Pick<Props, "params">) {
         ))}
       </section>
 
+      <ProposalSection
+        groupGameId={gg.id}
+        proposal={proposal}
+        voters={voters}
+        userId={user.id}
+        isDropped={gg.status === "DROPADO"}
+      />
       <section className="card space-y-2">
         <h3 className="font-semibold">Histórico deste jogo</h3>
         <ul className="space-y-1 text-sm">

@@ -27,6 +27,9 @@ model User {
   participating GroupGameParticipant[]
   sessionsCreated GameSession[]
   attendances   SessionAttendance[]
+  interestVotes InterestVote[]
+  proposals     GameProposal[]
+  proposalVotes ProposalVote[]
   userGames     UserGame[]
   activities    Activity[]
 
@@ -104,6 +107,7 @@ model Group {
   members     Membership[]
   games       GroupGame[]
   sessions    GameSession[]
+  proposals   GameProposal[]
   activities  Activity[]
 
   @@map("group")
@@ -150,6 +154,8 @@ model GroupGame {
   updatedAt    DateTime               @updatedAt
   participants GroupGameParticipant[]
   sessions     GameSession[]
+  interest     InterestVote[]
+  proposals    GameProposal[]
 
   @@unique([groupId, gameId])
   @@index([groupId, position])
@@ -258,4 +264,69 @@ model SessionAttendance {
   @@id([sessionId, userId])
   @@index([userId])
   @@map("session_attendance")
+}
+// ---------------------------------------------------------------------------
+// Fase 2: votações
+// ---------------------------------------------------------------------------
+
+// "Tenho interesse": só informa, não reordena a fila.
+model InterestVote {
+  groupGame   GroupGame @relation(fields: [groupGameId], references: [id], onDelete: Cascade)
+  groupGameId String
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId      String
+  createdAt   DateTime  @default(now())
+
+  @@id([groupGameId, userId])
+  @@index([userId])
+  @@map("interest_vote")
+}
+
+enum ProposalKind {
+  REMOVER
+  DROPAR
+}
+
+enum ProposalStatus {
+  ABERTA
+  APROVADA
+  REJEITADA
+  EXPIRADA
+}
+
+// Proposta de remover ou dropar um jogo. Votam os participantes do jogo;
+// aprova com maioria simples e expira em 7 dias.
+model GameProposal {
+  id          String         @id @default(cuid())
+  group       Group          @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  groupId     String
+  groupGame   GroupGame      @relation(fields: [groupGameId], references: [id], onDelete: Cascade)
+  groupGameId String
+  kind        ProposalKind
+  reason      String?
+  status      ProposalStatus @default(ABERTA)
+  createdBy   User           @relation(fields: [createdById], references: [id])
+  createdById String
+  createdAt   DateTime       @default(now())
+  expiresAt   DateTime
+  resolvedAt  DateTime?
+  votes       ProposalVote[]
+
+  @@index([groupGameId, status])
+  @@index([groupId, status])
+  @@map("game_proposal")
+}
+
+model ProposalVote {
+  proposal   GameProposal @relation(fields: [proposalId], references: [id], onDelete: Cascade)
+  proposalId String
+  user       User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId     String
+  inFavor    Boolean
+  createdAt  DateTime     @default(now())
+  updatedAt  DateTime     @updatedAt
+
+  @@id([proposalId, userId])
+  @@index([userId])
+  @@map("proposal_vote")
 }

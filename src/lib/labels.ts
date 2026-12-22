@@ -50,6 +50,15 @@ function when(iso: string | null) {
   return d && !Number.isNaN(d.getTime()) ? formatSessionDate(d) : "";
 }
 
+export const PROPOSAL_LABEL: Record<"REMOVER" | "DROPAR", string> = {
+  REMOVER: "remover",
+  DROPAR: "dropar",
+};
+
+function verb(kind: string | null) {
+  return kind === "REMOVER" ? "remover" : "dropar";
+}
+
 /** Texto legível para cada tipo de registro do histórico. */
 export function describeActivity(a: {
   action: string;
@@ -104,6 +113,22 @@ export function describeActivity(a: {
       const [iso, minutes] = (a.newValue ?? "").split("|");
       return `registrou ${formatDuration(Number(minutes))} de ${game} na jogatina de ${when(iso)}`;
     }
+    case "interest.added":
+      return `marcou interesse em ${game}`;
+    case "interest.removed":
+      return `tirou o interesse em ${game}`;
+    case "proposal.opened":
+      return `abriu uma votação para ${verb(a.newValue)} ${game}`;
+    case "proposal.vote":
+      return `votou ${a.newValue === "A_FAVOR" ? "a favor de" : "contra"} ${verb(a.oldValue)} ${game}`;
+    case "proposal.approved":
+      return a.newValue === "REMOVER"
+        ? `fechou a votação: ${game} foi removido do grupo`
+        : `fechou a votação: ${game} foi dropado`;
+    case "proposal.rejected":
+      return `fechou a votação: o grupo decidiu não ${verb(a.newValue)} ${game}`;
+    case "proposal.expired":
+      return `teve a votação para ${verb(a.newValue)} ${game} expirada sem maioria`;
     case "user.steam_linked":
       return "vinculou o perfil Steam";
     default:

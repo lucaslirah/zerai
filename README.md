@@ -66,9 +66,11 @@ src/lib/                     Auth, Prisma, Steam, histórico, rótulos
 src/components/              Componentes de interface
 ```
 
-## Regras de permissão (fase 1)
+## Regras de permissão
 
 - Qualquer membro do grupo adiciona jogos, reordena a fila, muda status e define participantes.
-- Dropar ou remover um jogo do grupo exigirá votação (fase 2); por enquanto não há essa opção.
+- Dropar ou remover um jogo do grupo exige votação dos participantes do jogo: aprova com mais da metade e expira em 7 dias. Um jogo dropado pode voltar para a fila sem votação.
+- Qualquer membro agenda, cancela e registra jogatinas e marca interesse nos jogos. O interesse só aparece como contagem; não reordena a fila.
+- As datas das jogatinas usam o horário de Brasília (`America/Sao_Paulo`).
 - Cada um edita só a própria lista; os outros membros do grupo apenas visualizam.
 - Toda alteração é registrada no histórico do grupo.
