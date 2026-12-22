@@ -5,6 +5,7 @@ import { Geist, Geist_Mono } from "next/font/google";
 import { getCurrentUser } from "@/lib/session";
 import { signOut } from "@/app/actions/groups";
 import { Avatar } from "@/components/ui";
+import { themeScript } from "@/lib/theme";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -26,8 +27,15 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="pt-BR"
+      data-theme="dark"
+      data-accent="emerald"
+      // O script de tema troca data-theme e data-accent antes da hidratação.
+      suppressHydrationWarning
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: themeScript }} />
+      </head>
       <body className="flex min-h-full flex-col font-sans">
         <header className="border-b border-slate-800">
           <div className="mx-auto flex max-w-4xl items-center justify-between px-4 py-3">

@@ -5,6 +5,102 @@
   --font-mono: var(--font-geist-mono);
 }
 
+/*
+ * Temas. O app usa as classes slate-* (fundo, bordas, texto) e emerald-*
+ * (destaque). Em vez de trocar classes no código, os temas redefinem essas
+ * cores. O script em layout.tsx define data-theme e data-accent no <html>.
+ */
+
+/* Cor de destaque: valores das paletas do Tailwind. */
+:root,
+:root[data-accent="emerald"] {
+  --accent-100: oklch(95% 0.052 163.051);
+  --accent-300: oklch(84.5% 0.143 164.978);
+  --accent-400: oklch(76.5% 0.177 163.223);
+  --accent-500: oklch(69.6% 0.17 162.48);
+  --accent-600: oklch(59.6% 0.145 163.225);
+  --accent-700: oklch(50.8% 0.118 165.612);
+  --accent-800: oklch(43.2% 0.095 166.913);
+  --accent-900: oklch(37.8% 0.077 168.94);
+}
+:root[data-accent="blue"] {
+  --accent-100: oklch(93.2% 0.032 255.585);
+  --accent-300: oklch(80.9% 0.105 251.813);
+  --accent-400: oklch(70.7% 0.165 254.624);
+  --accent-500: oklch(62.3% 0.214 259.815);
+  --accent-600: oklch(54.6% 0.245 262.881);
+  --accent-700: oklch(48.8% 0.243 264.376);
+  --accent-800: oklch(42.4% 0.199 265.638);
+  --accent-900: oklch(37.9% 0.146 265.522);
+}
+:root[data-accent="violet"] {
+  --accent-100: oklch(94.3% 0.029 294.588);
+  --accent-300: oklch(81.1% 0.111 293.571);
+  --accent-400: oklch(70.2% 0.183 293.541);
+  --accent-500: oklch(60.6% 0.25 292.717);
+  --accent-600: oklch(54.1% 0.281 293.009);
+  --accent-700: oklch(49.1% 0.27 292.581);
+  --accent-800: oklch(43.2% 0.232 292.759);
+  --accent-900: oklch(38% 0.189 293.745);
+}
+:root[data-accent="pink"] {
+  --accent-100: oklch(94.8% 0.028 342.258);
+  --accent-300: oklch(82.3% 0.12 346.018);
+  --accent-400: oklch(71.8% 0.202 349.761);
+  --accent-500: oklch(65.6% 0.241 354.308);
+  --accent-600: oklch(59.2% 0.249 0.584);
+  --accent-700: oklch(52.5% 0.223 3.958);
+  --accent-800: oklch(45.9% 0.187 3.815);
+  --accent-900: oklch(40.8% 0.153 2.432);
+}
+:root[data-accent="orange"] {
+  --accent-100: oklch(95.4% 0.038 75.164);
+  --accent-300: oklch(83.7% 0.128 66.29);
+  --accent-400: oklch(75% 0.183 55.934);
+  --accent-500: oklch(70.5% 0.213 47.604);
+  --accent-600: oklch(64.6% 0.222 41.116);
+  --accent-700: oklch(55.3% 0.195 38.402);
+  --accent-800: oklch(47% 0.157 37.304);
+  --accent-900: oklch(40.8% 0.123 38.172);
+}
+
+/* Tema escuro (padrão): emerald-* passa a ser a cor de destaque escolhida. */
+:root {
+  color-scheme: dark;
+  --color-emerald-100: var(--accent-100);
+  --color-emerald-300: var(--accent-300);
+  --color-emerald-400: var(--accent-400);
+  --color-emerald-500: var(--accent-500);
+  --color-emerald-600: var(--accent-600);
+  --color-emerald-700: var(--accent-700);
+  --color-emerald-800: var(--accent-800);
+  --color-emerald-900: var(--accent-900);
+}
+
+/*
+ * Tema claro: a escala slate é espelhada (fundo claro, texto escuro) e os tons
+ * usados como texto em cima do fundo escurecem para manter o contraste.
+ */
+:root[data-theme="light"] {
+  color-scheme: light;
+  --color-slate-50: oklch(12.9% 0.042 264.695);
+  --color-slate-100: oklch(20.8% 0.042 265.755);
+  --color-slate-200: oklch(27.9% 0.041 260.031);
+  --color-slate-300: oklch(37.2% 0.044 257.287);
+  --color-slate-400: oklch(44.6% 0.043 257.281);
+  --color-slate-500: oklch(55.4% 0.046 257.417);
+  --color-slate-600: oklch(70.4% 0.04 256.788);
+  --color-slate-700: oklch(86.9% 0.022 252.894);
+  --color-slate-800: oklch(92.9% 0.013 255.508);
+  --color-slate-900: oklch(100% 0 0);
+  --color-slate-950: oklch(96.8% 0.007 247.896);
+  --color-emerald-300: var(--accent-800);
+  --color-emerald-400: var(--accent-700);
+  --color-emerald-900: var(--accent-100);
+  --color-amber-400: oklch(55.5% 0.163 48.998);
+  --color-rose-400: oklch(51.4% 0.222 16.935);
+}
+
 body {
   @apply bg-slate-950 text-slate-100;
 }
@@ -17,7 +113,7 @@ body {
     @apply rounded-lg border border-slate-700 px-3 py-2 text-sm hover:bg-slate-800 disabled:opacity-50;
   }
   .btn-icon {
-    @apply rounded px-2 py-1 text-sm text-slate-400 hover:bg-slate-800 hover:text-white disabled:opacity-30;
+    @apply rounded px-2 py-1 text-sm text-slate-400 hover:bg-slate-800 hover:text-slate-100 disabled:opacity-30;
   }
   .input {
     @apply rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm outline-none focus:border-emerald-500;

@@ -3,6 +3,7 @@ import { requireUser } from "@/lib/session";
 import { linkSteamProfile } from "@/app/actions/groups";
 import { steamProfileUrl } from "@/lib/steam";
 import { SimpleActionForm } from "@/components/simple-action-form";
+import { ThemePicker } from "@/components/theme-picker";
 import { Avatar, Loading } from "@/components/ui";
 
 export default function ProfilePage() {
@@ -45,6 +46,11 @@ async function Profile() {
           O cálculo de progresso (fase 3) vai ler suas conquistas. Para isso, em Steam → Editar perfil →
           Privacidade, deixe &quot;Detalhes dos jogos&quot; como Público.
         </p>
+      </section>
+
+      <section className="card space-y-3">
+        <h2 className="font-semibold">Aparência</h2>
+        <ThemePicker />
       </section>
     </div>
   );

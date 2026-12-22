@@ -91,7 +91,7 @@ export function GameSearchForm({ action, hidden = {}, placeholder }: Props) {
           placeholder={placeholder ?? "Buscar jogo na Steam…"}
           maxLength={120}
           autoComplete="off"
-          className="input flex-1"
+          className="input min-w-0 flex-1"
         />
         <button
           type="button"

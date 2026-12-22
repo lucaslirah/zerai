@@ -24,7 +24,7 @@ export function SimpleActionForm(props: Props) {
           defaultValue={props.defaultValue}
           maxLength={props.maxLength}
           required
-          className="input flex-1"
+          className="input min-w-0 flex-1"
         />
         <button type="submit" disabled={pending} className="btn-primary">
           {pending ? "…" : props.submitLabel}
