@@ -6,6 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { requireMember } from "@/lib/session";
 import { logActivity } from "@/lib/activity";
 import { parseGameInput, resolveGameInput, upsertGame } from "@/lib/games";
+import { coverUrlSchema } from "@/lib/covers";
 import { GROUP_EDITABLE_STATUSES } from "@/lib/labels";
 import type { FormState } from "./groups";
 
@@ -154,4 +155,26 @@ export async function toggleParticipant(formData: FormData) {
     });
   });
   refresh();
+}
+
+/** Capa de um jogo fora da Steam. Cada jogo manual pertence a uma única fila. */
+export async function setGroupGameCover(_: FormState, formData: FormData): Promise<FormState> {
+  const { gg, user } = await loadGroupGame(formData.get("groupGameId"));
+  if (gg.game.steamAppId) return { error: "Jogos da Steam usam a capa da loja." };
+  const cover = coverUrlSchema.safeParse(formData.get("coverUrl") ?? "");
+  if (!cover.success) return { error: cover.error.issues[0].message };
+  if (cover.data === gg.game.coverUrl) return { ok: "Capa mantida." };
+
+  await prisma.$transaction(async (tx) => {
+    await tx.game.update({ where: { id: gg.gameId }, data: { coverUrl: cover.data } });
+    await logActivity(tx, {
+      groupId: gg.groupId,
+      actorId: user.id,
+      action: cover.data ? "group_game.cover" : "group_game.cover_removed",
+      entityId: gg.id,
+      label: gg.game.name,
+    });
+  });
+  refresh();
+  return { ok: cover.data ? "Capa atualizada." : "Capa removida." };
 }

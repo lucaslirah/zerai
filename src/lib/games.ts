@@ -2,6 +2,7 @@ import "server-only";
 import { z } from "zod";
 import type { Prisma } from "@/generated/prisma/client";
 import { getAppDetails } from "./steam";
+import { findCover } from "./covers";
 
 type Tx = Prisma.TransactionClient;
 
@@ -37,7 +38,13 @@ export async function resolveGameInput(input: GameInput) {
       multiplayer: details.multiplayer,
     };
   }
-  return { steamAppId: null, name: input.name, coverUrl: null, multiplayer: false };
+  return {
+    steamAppId: null,
+    name: input.name,
+    // Fora da Steam, tenta achar a capa na Wikipédia.
+    coverUrl: await findCover(input.name),
+    multiplayer: false,
+  };
 }
 
 export type ResolvedGame = NonNullable<Awaited<ReturnType<typeof resolveGameInput>>>;

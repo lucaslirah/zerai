@@ -2,7 +2,8 @@ import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { requireMember } from "@/lib/session";
-import { setGroupGameStatus, toggleParticipant } from "@/app/actions/group-games";
+import { setGroupGameCover, setGroupGameStatus, toggleParticipant } from "@/app/actions/group-games";
+import { CoverPicker } from "@/components/cover-picker";
 import { GROUP_EDITABLE_STATUSES, STATUS_LABEL, describeActivity } from "@/lib/labels";
 import { steamStoreUrl } from "@/lib/steam";
 import { Avatar, Loading, StatusBadge, timeAgo } from "@/components/ui";
@@ -65,6 +66,15 @@ async function GroupGameDetail({ params }: Pick<Props, "params">) {
             </a>
           )}
           <p className="text-sm text-slate-400">Progresso: calculado a partir da fase 3.</p>
+          {!gg.game.steamAppId && (
+            <CoverPicker
+              action={setGroupGameCover}
+              idField="groupGameId"
+              idValue={gg.id}
+              gameName={gg.game.name}
+              hasCover={!!gg.game.coverUrl}
+            />
+          )}
         </div>
       </div>
 

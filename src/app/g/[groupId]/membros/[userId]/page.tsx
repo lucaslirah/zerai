@@ -2,7 +2,8 @@ import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { requireMember } from "@/lib/session";
-import { addUserGame, moveUserGame, removeUserGame, setUserGameStatus } from "@/app/actions/user-games";
+import { addUserGame, moveUserGame, removeUserGame, setUserGameCover, setUserGameStatus } from "@/app/actions/user-games";
+import { CoverPicker } from "@/components/cover-picker";
 import { ALL_STATUSES, STATUS_LABEL } from "@/lib/labels";
 import { GameSearchForm } from "@/components/game-search-form";
 import { Cover, Loading, StatusBadge } from "@/components/ui";
@@ -62,6 +63,15 @@ async function MemberList({ params }: Pick<Props, "params">) {
               <div className="min-w-0 flex-1 space-y-1">
                 <p className="truncate font-medium">{ug.game.name}</p>
                 {isMe ? <StatusSelect id={ug.id} current={ug.status} /> : <StatusBadge status={ug.status} />}
+                {isMe && !ug.game.steamAppId && (
+                  <CoverPicker
+                    action={setUserGameCover}
+                    idField="userGameId"
+                    idValue={ug.id}
+                    gameName={ug.game.name}
+                    hasCover={!!ug.game.coverUrl}
+                  />
+                )}
               </div>
               {isMe && (
                 <div className="flex flex-col">

@@ -60,6 +60,14 @@ export function describeActivity(a: {
       return `adicionou ${a.newValue} como participante de ${game}`;
     case "group_game.participant_removed":
       return `removeu ${a.oldValue} dos participantes de ${game}`;
+    case "group_game.cover":
+      return `trocou a capa de ${game}`;
+    case "group_game.cover_removed":
+      return `removeu a capa de ${game}`;
+    case "user_game.cover":
+      return `trocou a capa de ${game} na lista pessoal`;
+    case "user_game.cover_removed":
+      return `removeu a capa de ${game} na lista pessoal`;
     case "user_game.added":
       return `adicionou ${game} à lista pessoal`;
     case "user_game.status":
