@@ -118,6 +118,10 @@ export function describeActivity(a: {
       return a.oldValue
         ? `mudou o tempo para zerar de ${game} de ${a.oldValue}h para ${a.newValue}h`
         : `informou ${a.newValue}h como tempo para zerar ${game}`;
+    case "milestones.updated":
+      return a.newValue === "0"
+        ? `removeu os marcos da história de ${game}`
+        : `definiu ${a.newValue} ${a.newValue === "1" ? "marco" : "marcos"} da história de ${game}`;
     case "interest.added":
       return `marcou interesse em ${game}`;
     case "interest.removed":

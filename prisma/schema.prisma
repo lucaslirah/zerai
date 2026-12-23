@@ -30,6 +30,7 @@ model User {
   interestVotes InterestVote[]
   proposals     GameProposal[]
   proposalVotes ProposalVote[]
+  achievementUnlocks AchievementUnlock[]
   userGames     UserGame[]
   activities    Activity[]
 
@@ -150,6 +151,8 @@ model GroupGame {
   position     Int
   // Horas para zerar a história, informadas pelo grupo (fase 3).
   estimatedHours Int?
+  // Última busca das conquistas dos participantes na Steam.
+  achievementsSyncedAt DateTime?
   createdBy    User                   @relation(fields: [createdById], references: [id])
   createdById  String
   createdAt    DateTime               @default(now())
@@ -158,6 +161,7 @@ model GroupGame {
   sessions     GameSession[]
   interest     InterestVote[]
   proposals    GameProposal[]
+  milestones   Milestone[]
 
   @@unique([groupId, gameId])
   @@index([groupId, position])
@@ -331,4 +335,40 @@ model ProposalVote {
   @@id([proposalId, userId])
   @@index([userId])
   @@map("proposal_vote")
+}
+// ---------------------------------------------------------------------------
+// Fase 3: progresso pelas conquistas da Steam
+// ---------------------------------------------------------------------------
+
+// Conquista da Steam que marca avanço na história, escolhida pelo grupo.
+model Milestone {
+  id          String    @id @default(cuid())
+  groupGame   GroupGame @relation(fields: [groupGameId], references: [id], onDelete: Cascade)
+  groupGameId String
+  // Nome interno da conquista na Steam (apiname).
+  apiName     String
+  name        String
+  description String?
+  // 1 = primeiro marco da história.
+  order       Int
+  isFinal     Boolean   @default(false)
+  // Conquista oculta na Steam: o nome só aparece depois de alcançada.
+  hidden      Boolean   @default(false)
+
+  @@unique([groupGameId, apiName])
+  @@index([groupGameId, order])
+  @@map("milestone")
+}
+
+// Cache das conquistas desbloqueadas de cada usuário, lidas da Steam.
+model AchievementUnlock {
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId     String
+  steamAppId Int
+  apiName    String
+  unlockedAt DateTime
+
+  @@id([userId, steamAppId, apiName])
+  @@index([steamAppId])
+  @@map("achievement_unlock")
 }

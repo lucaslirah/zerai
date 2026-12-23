@@ -3,7 +3,8 @@ import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { requireMember } from "@/lib/session";
 import { setEstimatedHours, setGroupGameCover, setGroupGameStatus, toggleParticipant } from "@/app/actions/group-games";
-import { computeProgress, howLongToBeatUrl, TIME_CAP } from "@/lib/progress";
+import { groupGameProgress, howLongToBeatUrl, TIME_CAP } from "@/lib/progress";
+import { MilestonesSection } from "@/components/milestones-section";
 import { EstimateForm } from "@/components/estimate-form";
 import { CoverPicker } from "@/components/cover-picker";
 import { restoreGroupGame } from "@/app/actions/votes";
@@ -72,7 +73,8 @@ async function GroupGameDetail({ params }: Pick<Props, "params">) {
   const openSessions = sessions.filter((s) => s.status === "AGENDADA").reverse();
   const pastSessions = sessions.filter((s) => s.status === "REALIZADA").slice(0, 5);
   const isActive = ["QUERO_JOGAR", "JOGANDO", "PAUSADO"].includes(gg.status);
-  const progress = computeProgress(gg.status, gg.estimatedHours, played._sum.durationMinutes ?? 0);
+  const progress = await groupGameProgress(gg.id);
+  const reachedCount = progress.milestones.filter((m) => m.passed).length;
   const person = { select: { id: true, name: true, image: true } } as const;
   const [interest, proposal] = await Promise.all([
     prisma.interestVote.findMany({ where: { groupGameId: gg.id }, orderBy: { createdAt: "asc" }, include: { user: person } }),
@@ -105,14 +107,22 @@ async function GroupGameDetail({ params }: Pick<Props, "params">) {
           <div className="space-y-2 rounded-lg border border-slate-800 p-3">
             <p className="text-sm font-medium">Progresso</p>
             {progress.percent !== null ? (
-              <ProgressBar percent={progress.percent} />
+              <>
+                <ProgressBar percent={progress.percent} />
+                {progress.basis === "marcos" && (
+                  <p className="text-xs text-slate-400">
+                    Pelos marcos: {reachedCount} de {progress.milestones.length}
+                    {!progress.estimatedHours && progress.percent < 100 ? ". Informe o tempo para zerar para o progresso avançar entre os marcos." : ""}
+                  </p>
+                )}
+              </>
             ) : (
               <p className="text-sm text-slate-400">Informe o tempo para zerar para calcular o progresso.</p>
             )}
             <p className="text-xs text-slate-400">
               {formatDuration(progress.playedMinutes)} jogadas em grupo
               {progress.estimatedHours ? ` de ${progress.estimatedHours}h estimadas` : ""}
-              {gg.status !== "FINALIZADO" && progress.percent === TIME_CAP
+              {progress.basis === "tempo" && progress.percent === TIME_CAP
                 ? `. O progresso para em ${TIME_CAP}% até o grupo marcar como Finalizado.`
                 : ""}
             </p>
@@ -192,6 +202,16 @@ async function GroupGameDetail({ params }: Pick<Props, "params">) {
           })}
         </div>
       </section>
+
+      {gg.game.steamAppId && (
+        <MilestonesSection
+          groupId={groupId}
+          groupGameId={gg.id}
+          status={gg.status}
+          progress={progress}
+          syncedAt={gg.achievementsSyncedAt}
+        />
+      )}
 
       <InterestSection groupGameId={gg.id} people={interest.map((i) => i.user)} userId={user.id} />
       <section className="space-y-2">

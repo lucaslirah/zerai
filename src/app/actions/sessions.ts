@@ -1,6 +1,8 @@
 "use server";
 
 import { refresh } from "next/cache";
+import { after } from "next/server";
+import { syncGroupGameAchievements } from "@/lib/achievements";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { requireMember } from "@/lib/session";
@@ -227,6 +229,18 @@ export async function registerSession(_: FormState, formData: FormData): Promise
         oldValue: gameStatus,
         newValue: "JOGANDO",
       });
+    }
+  });
+  // Busca as conquistas de quem jogou, depois de responder. Só faz sentido em
+  // jogos da Steam com marcos configurados.
+  const groupGameId = target.groupGameId;
+  after(async () => {
+    const gg = await prisma.groupGame.findUnique({
+      where: { id: groupGameId },
+      select: { game: { select: { steamAppId: true } }, _count: { select: { milestones: true } } },
+    });
+    if (gg?.game.steamAppId && gg._count.milestones > 0 && process.env.STEAM_API_KEY) {
+      await syncGroupGameAchievements(groupGameId).catch(() => null);
     }
   });
   refresh();
