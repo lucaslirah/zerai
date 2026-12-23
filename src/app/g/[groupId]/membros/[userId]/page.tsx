@@ -2,11 +2,15 @@ import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { requireMember } from "@/lib/session";
-import { addUserGame, moveUserGame, removeUserGame, setUserGameCover, setUserGameStatus } from "@/app/actions/user-games";
+import { addUserGame, moveUserGame, removeUserGame, setUserGameCover, setUserGameEstimate, setUserGameStatus, syncMyPlaytime } from "@/app/actions/user-games";
 import { CoverPicker } from "@/components/cover-picker";
 import { ALL_STATUSES, STATUS_LABEL } from "@/lib/labels";
 import { GameSearchForm } from "@/components/game-search-form";
-import { Cover, Loading, StatusBadge } from "@/components/ui";
+import { Cover, Loading, ProgressBar, StatusBadge } from "@/components/ui";
+import { NumberFieldForm } from "@/components/estimate-form";
+import { ActionButton } from "@/components/achievement-forms";
+import { userGameProgress } from "@/lib/progress";
+import { formatDuration } from "@/lib/datetime";
 
 type Props = PageProps<"/g/[groupId]/membros/[userId]">;
 
@@ -44,6 +48,14 @@ async function MemberList({ params }: Pick<Props, "params">) {
   return (
     <div className="space-y-6">
       <h2 className="text-xl font-semibold">{isMe ? "Minha lista" : `Lista de ${owner.name}`}</h2>
+      {isMe && (
+        <div className="space-y-1">
+          <ActionButton action={syncMyPlaytime} label="Atualizar horas da Steam" pendingLabel="Buscando na Steam…" />
+          <p className="text-xs text-slate-500">
+            O progresso dos jogos da Steam usa o seu tempo jogado e o tempo para zerar que você informar.
+          </p>
+        </div>
+      )}
 
       {isMe && (
         <section className="card space-y-2">
@@ -57,12 +69,14 @@ async function MemberList({ params }: Pick<Props, "params">) {
         {active.length === 0 && <p className="text-slate-400">Nenhum jogo na lista.</p>}
         <ol className="space-y-2">
           {active.map((ug, i) => (
-            <li key={ug.id} className="card flex items-center gap-3">
+            <li key={ug.id} className="card flex flex-wrap items-center gap-3">
               <span className="w-6 text-center text-lg font-bold text-slate-500">{i + 1}</span>
               <Cover url={ug.game.coverUrl} name={ug.game.name} />
-              <div className="min-w-0 flex-1 space-y-1">
+              {/* Em telas estreitas, o conteúdo desce para baixo da capa. */}
+              <div className="min-w-0 flex-1 basis-56 space-y-1">
                 <p className="truncate font-medium">{ug.game.name}</p>
                 {isMe ? <StatusSelect id={ug.id} current={ug.status} /> : <StatusBadge status={ug.status} />}
+                <UserGameProgressLine ug={ug} isMe={isMe} />
                 {isMe && !ug.game.steamAppId && (
                   <CoverPicker
                     action={setUserGameCover}
@@ -144,5 +158,46 @@ function MoveButton({ id, direction, disabled }: { id: string; direction: "up" |
         {direction === "up" ? "▲" : "▼"}
       </button>
     </form>
+  );
+}
+
+type ListGame = {
+  id: string;
+  status: string;
+  estimatedHours: number | null;
+  playtimeMinutes: number | null;
+  game: { steamAppId: number | null };
+};
+
+/** Barra de progresso e tempo para zerar de um jogo da lista individual. */
+function UserGameProgressLine({ ug, isMe }: { ug: ListGame; isMe: boolean }) {
+  if (!ug.game.steamAppId) return null;
+  const progress = userGameProgress(ug);
+  return (
+    <div className="space-y-1">
+      {progress.percent !== null && <ProgressBar percent={progress.percent} />}
+      <p className="text-xs text-slate-500">
+        {ug.playtimeMinutes === null
+          ? "Horas da Steam ainda não lidas"
+          : `${formatDuration(ug.playtimeMinutes)} na Steam`}
+        {ug.estimatedHours ? ` de ${ug.estimatedHours}h estimadas` : ""}
+      </p>
+      {isMe && (
+        <NumberFieldForm
+          action={setUserGameEstimate}
+          idField="userGameId"
+          idValue={ug.id}
+          name="estimatedHours"
+          current={ug.estimatedHours}
+          min={1}
+          max={1000}
+          unit="horas"
+          placeholder="Ex.: 30"
+          editLabel="Editar tempo para zerar"
+          emptyLabel="Informar tempo para zerar"
+          collapsed
+        />
+      )}
+    </div>
   );
 }

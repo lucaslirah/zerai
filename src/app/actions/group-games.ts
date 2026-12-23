@@ -203,3 +203,28 @@ export async function setEstimatedHours(_: FormState, formData: FormData): Promi
   refresh();
   return { ok: hours ? "Tempo para zerar atualizado." : "Tempo para zerar removido." };
 }
+
+/** Correção manual do progresso (0 a 100). Vazio volta ao cálculo automático. */
+export async function setProgressOverride(_: FormState, formData: FormData): Promise<FormState> {
+  const { gg, user } = await loadGroupGame(formData.get("groupGameId"));
+  const raw = String(formData.get("progress") ?? "").trim();
+  const parsed = z.coerce.number().int().min(0).max(100).safeParse(raw);
+  if (raw !== "" && !parsed.success) return { error: "Informe um número de 0 a 100." };
+  const value = raw === "" ? null : parsed.data!;
+  if (value === gg.progressOverride) return { ok: "Progresso mantido." };
+
+  await prisma.$transaction(async (tx) => {
+    await tx.groupGame.update({ where: { id: gg.id }, data: { progressOverride: value } });
+    await logActivity(tx, {
+      groupId: gg.groupId,
+      actorId: user.id,
+      action: "group_game.progress_override",
+      entityId: gg.id,
+      label: gg.game.name,
+      oldValue: gg.progressOverride?.toString() ?? null,
+      newValue: value?.toString() ?? null,
+    });
+  });
+  refresh();
+  return { ok: value === null ? "Voltou ao cálculo automático." : "Progresso corrigido." };
+}

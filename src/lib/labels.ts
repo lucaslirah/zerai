@@ -118,6 +118,10 @@ export function describeActivity(a: {
       return a.oldValue
         ? `mudou o tempo para zerar de ${game} de ${a.oldValue}h para ${a.newValue}h`
         : `informou ${a.newValue}h como tempo para zerar ${game}`;
+    case "group_game.progress_override":
+      return a.newValue === null
+        ? `voltou o progresso de ${game} ao cálculo automático`
+        : `corrigiu o progresso de ${game} para ${a.newValue}%`;
     case "milestones.updated":
       return a.newValue === "0"
         ? `removeu os marcos da história de ${game}`

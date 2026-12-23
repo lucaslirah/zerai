@@ -33,7 +33,7 @@ export type MilestoneProgress = {
 export type Progress = {
   /** 0 a 100, ou null quando não dá para calcular. */
   percent: number | null;
-  basis: "marcos" | "tempo" | "finalizado" | null;
+  basis: "marcos" | "tempo" | "finalizado" | "manual" | null;
   playedMinutes: number;
   estimatedHours: number | null;
   milestones: MilestoneProgress[];
@@ -49,8 +49,20 @@ export function computeProgress(status: string, estimatedHours: number | null, p
   return { ...base, percent: Math.min(TIME_CAP, Math.floor(raw)), basis: "tempo" };
 }
 
-/** Progresso completo de um jogo do grupo, com marcos quando houver. */
+/**
+ * Progresso completo de um jogo do grupo, com marcos quando houver. Uma
+ * correção manual do grupo (7.5) substitui o cálculo, exceto em jogos finalizados.
+ */
 export async function groupGameProgress(groupGameId: string): Promise<Progress> {
+  const [progress, gg] = await Promise.all([
+    calculateGroupGameProgress(groupGameId),
+    prisma.groupGame.findUniqueOrThrow({ where: { id: groupGameId }, select: { status: true, progressOverride: true } }),
+  ]);
+  if (gg.status === "FINALIZADO" || gg.progressOverride === null) return progress;
+  return { ...progress, percent: gg.progressOverride, basis: "manual" };
+}
+
+async function calculateGroupGameProgress(groupGameId: string): Promise<Progress> {
   const gg = await prisma.groupGame.findUniqueOrThrow({
     where: { id: groupGameId },
     include: {
@@ -128,6 +140,17 @@ export async function groupGameProgress(groupGameId: string): Promise<Progress> 
   // Sem o marco final, nunca chega a 100%.
   const percent = Math.min(99, Math.floor(((k + fraction) / n) * 100));
   return { ...base, percent, basis: "marcos" };
+}
+
+/**
+ * Progresso de um jogo da lista individual: tempo jogado na Steam dividido
+ * pelo tempo para zerar, até 95%. Sem horas da Steam, não calcula.
+ */
+export function userGameProgress(ug: { status: string; estimatedHours: number | null; playtimeMinutes: number | null }) {
+  if (ug.status !== "FINALIZADO" && ug.playtimeMinutes === null) {
+    return computeProgress(ug.status, null, 0);
+  }
+  return computeProgress(ug.status, ug.estimatedHours, ug.playtimeMinutes ?? 0);
 }
 
 export function howLongToBeatUrl(name: string) {

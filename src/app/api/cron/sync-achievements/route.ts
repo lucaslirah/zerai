@@ -1,12 +1,14 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { syncGroupGameAchievements } from "@/lib/achievements";
+import { syncUserPlaytime } from "@/lib/playtime";
 
 export const maxDuration = 60;
 
 /**
- * Cron diário da Vercel (vercel.json): atualiza as conquistas dos jogos em
- * andamento que têm marcos. A Vercel manda o CRON_SECRET no cabeçalho.
+ * Cron diário da Vercel (vercel.json): atualiza as conquistas dos jogos do
+ * grupo em andamento que têm marcos e as horas da Steam das listas
+ * individuais. A Vercel manda o CRON_SECRET no cabeçalho.
  */
 export async function GET(request: NextRequest) {
   const secret = process.env.CRON_SECRET;
@@ -24,5 +26,18 @@ export async function GET(request: NextRequest) {
     const r = await syncGroupGameAchievements(g.id).catch(() => null);
     if (r?.synced.length) synced++;
   }
-  return NextResponse.json({ games: games.length, synced });
+  // Horas da Steam de quem tem jogos da Steam em andamento na lista individual.
+  const users = await prisma.user.findMany({
+    where: {
+      steamId: { not: null },
+      userGames: { some: { status: { in: ["QUERO_JOGAR", "JOGANDO", "PAUSADO"] }, game: { steamAppId: { not: null } } } },
+    },
+    select: { id: true },
+  });
+  let playtime = 0;
+  for (const u of users) {
+    const r = await syncUserPlaytime(u.id).catch(() => null);
+    if (r?.result === "ok") playtime++;
+  }
+  return NextResponse.json({ games: games.length, synced, users: users.length, playtime });
 }

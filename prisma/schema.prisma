@@ -153,6 +153,8 @@ model GroupGame {
   estimatedHours Int?
   // Última busca das conquistas dos participantes na Steam.
   achievementsSyncedAt DateTime?
+  // Correção manual do progresso (0 a 100). Quando definida, substitui o cálculo.
+  progressOverride Int?
   createdBy    User                   @relation(fields: [createdById], references: [id])
   createdById  String
   createdAt    DateTime               @default(now())
@@ -187,6 +189,11 @@ model UserGame {
   status    GameStatus @default(QUERO_JOGAR)
   // Posição na fila individual. Menor = maior prioridade.
   position  Int
+  // Horas para zerar, informadas pelo dono da lista.
+  estimatedHours   Int?
+  // Tempo total jogado, lido da Steam (jogos da Steam).
+  playtimeMinutes  Int?
+  playtimeSyncedAt DateTime?
   createdAt DateTime   @default(now())
   updatedAt DateTime   @updatedAt
 

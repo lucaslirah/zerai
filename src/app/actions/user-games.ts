@@ -7,6 +7,7 @@ import { requireUser } from "@/lib/session";
 import { logPersonalActivity } from "@/lib/activity";
 import { parseGameInput, resolveGameInput, upsertGame } from "@/lib/games";
 import { coverUrlSchema } from "@/lib/covers";
+import { describePlaytime, syncUserPlaytime } from "@/lib/playtime";
 import { ALL_STATUSES } from "@/lib/labels";
 import type { FormState } from "./groups";
 
@@ -139,4 +140,30 @@ export async function setUserGameCover(_: FormState, formData: FormData): Promis
   });
   refresh();
   return { ok: cover.data ? "Capa atualizada." : "Capa removida." };
+}
+
+/** Horas para zerar um jogo da própria lista. Vazio apaga. */
+export async function setUserGameEstimate(_: FormState, formData: FormData): Promise<FormState> {
+  const { ug } = await loadOwnUserGame(formData.get("userGameId"));
+  const raw = String(formData.get("estimatedHours") ?? "").trim();
+  const parsed = z.coerce.number().int().min(1).max(1000).safeParse(raw);
+  if (raw !== "" && !parsed.success) return { error: "Informe um número inteiro de horas, de 1 a 1000." };
+  const hours = raw === "" ? null : parsed.data!;
+  if (hours !== ug.estimatedHours) {
+    await prisma.userGame.update({ where: { id: ug.id }, data: { estimatedHours: hours } });
+    refresh();
+  }
+  return { ok: "Tempo para zerar salvo." };
+}
+
+/** Lê na Steam as horas jogadas dos jogos da própria lista. */
+export async function syncMyPlaytime(): Promise<FormState> {
+  const user = await requireUser();
+  const last = await prisma.userGame.aggregate({ where: { userId: user.id }, _max: { playtimeSyncedAt: true } });
+  if (last._max.playtimeSyncedAt && Date.now() - last._max.playtimeSyncedAt.getTime() < 60_000) {
+    return { ok: "Atualizado há menos de um minuto." };
+  }
+  const r = await syncUserPlaytime(user.id);
+  refresh();
+  return r.result === "ok" ? { ok: describePlaytime(r) } : { error: describePlaytime(r) };
 }

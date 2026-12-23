@@ -29,6 +29,20 @@ export function SyncAchievementsButton({ action, groupGameId }: { action: Action
   );
 }
 
+/** Botão que roda uma action sem campos e mostra a mensagem de volta. */
+export function ActionButton({ action, label, pendingLabel }: { action: Action; label: string; pendingLabel: string }) {
+  const { state, pending, onSubmit } = useAction(action);
+  return (
+    <form onSubmit={onSubmit} className="space-y-1">
+      <button type="submit" disabled={pending} className="btn-secondary">
+        {pending ? pendingLabel : label}
+      </button>
+      {state?.error && <p className="text-sm text-amber-400">{state.error}</p>}
+      {state?.ok && <p className="text-sm text-emerald-400">{state.ok}</p>}
+    </form>
+  );
+}
+
 export type PickerAchievement = {
   apiName: string;
   name: string;

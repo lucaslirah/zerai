@@ -2,10 +2,10 @@ import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { requireMember } from "@/lib/session";
-import { setEstimatedHours, setGroupGameCover, setGroupGameStatus, toggleParticipant } from "@/app/actions/group-games";
+import { setEstimatedHours, setGroupGameCover, setGroupGameStatus, setProgressOverride, toggleParticipant } from "@/app/actions/group-games";
 import { groupGameProgress, howLongToBeatUrl, TIME_CAP } from "@/lib/progress";
 import { MilestonesSection } from "@/components/milestones-section";
-import { EstimateForm } from "@/components/estimate-form";
+import { NumberFieldForm } from "@/components/estimate-form";
 import { CoverPicker } from "@/components/cover-picker";
 import { restoreGroupGame } from "@/app/actions/votes";
 import { after } from "next/server";
@@ -109,6 +109,9 @@ async function GroupGameDetail({ params }: Pick<Props, "params">) {
             {progress.percent !== null ? (
               <>
                 <ProgressBar percent={progress.percent} />
+                {progress.basis === "manual" && (
+                  <p className="text-xs text-amber-400">Corrigido à mão pelo grupo. O cálculo automático está pausado.</p>
+                )}
                 {progress.basis === "marcos" && (
                   <p className="text-xs text-slate-400">
                     Pelos marcos: {reachedCount} de {progress.milestones.length}
@@ -127,7 +130,34 @@ async function GroupGameDetail({ params }: Pick<Props, "params">) {
                 : ""}
             </p>
             <div className="flex flex-wrap items-center gap-2">
-              <EstimateForm action={setEstimatedHours} groupGameId={gg.id} current={gg.estimatedHours} />
+              <NumberFieldForm
+                action={setEstimatedHours}
+                idField="groupGameId"
+                idValue={gg.id}
+                name="estimatedHours"
+                current={gg.estimatedHours}
+                min={1}
+                max={1000}
+                unit="horas"
+                placeholder="Ex.: 30"
+                editLabel="Editar tempo"
+              />
+              {gg.status !== "FINALIZADO" && (
+                <NumberFieldForm
+                  action={setProgressOverride}
+                  idField="groupGameId"
+                  idValue={gg.id}
+                  name="progress"
+                  current={gg.progressOverride}
+                  min={0}
+                  max={100}
+                  unit="%"
+                  placeholder="Ex.: 60"
+                  editLabel="Corrigir progresso"
+                  clearLabel="Voltar ao cálculo automático"
+                  collapsed
+                />
+              )}
               <a href={howLongToBeatUrl(gg.game.name)} target="_blank" rel="noopener noreferrer" className="link text-xs">
                 Ver tempo na HowLongToBeat
               </a>
