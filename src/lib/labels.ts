@@ -113,6 +113,11 @@ export function describeActivity(a: {
       const [iso, minutes] = (a.newValue ?? "").split("|");
       return `registrou ${formatDuration(Number(minutes))} de ${game} na jogatina de ${when(iso)}`;
     }
+    case "group_game.estimate":
+      if (!a.newValue) return `removeu o tempo para zerar de ${game}`;
+      return a.oldValue
+        ? `mudou o tempo para zerar de ${game} de ${a.oldValue}h para ${a.newValue}h`
+        : `informou ${a.newValue}h como tempo para zerar ${game}`;
     case "interest.added":
       return `marcou interesse em ${game}`;
     case "interest.removed":

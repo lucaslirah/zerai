@@ -178,3 +178,28 @@ export async function setGroupGameCover(_: FormState, formData: FormData): Promi
   refresh();
   return { ok: cover.data ? "Capa atualizada." : "Capa removida." };
 }
+
+/** Horas para zerar a história, informadas pelo grupo. Vazio apaga. */
+export async function setEstimatedHours(_: FormState, formData: FormData): Promise<FormState> {
+  const { gg, user } = await loadGroupGame(formData.get("groupGameId"));
+  const raw = String(formData.get("estimatedHours") ?? "").trim();
+  const parsed = z.coerce.number().int().min(1).max(1000).safeParse(raw);
+  if (raw !== "" && !parsed.success) return { error: "Informe um número inteiro de horas, de 1 a 1000." };
+  const hours = raw === "" ? null : parsed.data!;
+  if (hours === gg.estimatedHours) return { ok: "Tempo mantido." };
+
+  await prisma.$transaction(async (tx) => {
+    await tx.groupGame.update({ where: { id: gg.id }, data: { estimatedHours: hours } });
+    await logActivity(tx, {
+      groupId: gg.groupId,
+      actorId: user.id,
+      action: "group_game.estimate",
+      entityId: gg.id,
+      label: gg.game.name,
+      oldValue: gg.estimatedHours?.toString() ?? null,
+      newValue: hours?.toString() ?? null,
+    });
+  });
+  refresh();
+  return { ok: hours ? "Tempo para zerar atualizado." : "Tempo para zerar removido." };
+}

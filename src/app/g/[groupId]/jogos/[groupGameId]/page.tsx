@@ -2,7 +2,9 @@ import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { requireMember } from "@/lib/session";
-import { setGroupGameCover, setGroupGameStatus, toggleParticipant } from "@/app/actions/group-games";
+import { setEstimatedHours, setGroupGameCover, setGroupGameStatus, toggleParticipant } from "@/app/actions/group-games";
+import { computeProgress, howLongToBeatUrl, TIME_CAP } from "@/lib/progress";
+import { EstimateForm } from "@/components/estimate-form";
 import { CoverPicker } from "@/components/cover-picker";
 import { restoreGroupGame } from "@/app/actions/votes";
 import { after } from "next/server";
@@ -15,7 +17,7 @@ import { SessionCard } from "@/components/session-card";
 import { RegisterSessionForm, ScheduleSessionForm } from "@/components/session-forms";
 import { GROUP_EDITABLE_STATUSES, STATUS_LABEL, describeActivity } from "@/lib/labels";
 import { steamStoreUrl } from "@/lib/steam";
-import { Avatar, Loading, StatusBadge, timeAgo } from "@/components/ui";
+import { Avatar, Loading, ProgressBar, StatusBadge, timeAgo } from "@/components/ui";
 
 type Props = PageProps<"/g/[groupId]/jogos/[groupGameId]">;
 
@@ -70,6 +72,7 @@ async function GroupGameDetail({ params }: Pick<Props, "params">) {
   const openSessions = sessions.filter((s) => s.status === "AGENDADA").reverse();
   const pastSessions = sessions.filter((s) => s.status === "REALIZADA").slice(0, 5);
   const isActive = ["QUERO_JOGAR", "JOGANDO", "PAUSADO"].includes(gg.status);
+  const progress = computeProgress(gg.status, gg.estimatedHours, played._sum.durationMinutes ?? 0);
   const person = { select: { id: true, name: true, image: true } } as const;
   const [interest, proposal] = await Promise.all([
     prisma.interestVote.findMany({ where: { groupGameId: gg.id }, orderBy: { createdAt: "asc" }, include: { user: person } }),
@@ -99,7 +102,27 @@ async function GroupGameDetail({ params }: Pick<Props, "params">) {
               Ver na Steam
             </a>
           )}
-          <p className="text-sm text-slate-400">Progresso: calculado a partir da fase 3.</p>
+          <div className="space-y-2 rounded-lg border border-slate-800 p-3">
+            <p className="text-sm font-medium">Progresso</p>
+            {progress.percent !== null ? (
+              <ProgressBar percent={progress.percent} />
+            ) : (
+              <p className="text-sm text-slate-400">Informe o tempo para zerar para calcular o progresso.</p>
+            )}
+            <p className="text-xs text-slate-400">
+              {formatDuration(progress.playedMinutes)} jogadas em grupo
+              {progress.estimatedHours ? ` de ${progress.estimatedHours}h estimadas` : ""}
+              {gg.status !== "FINALIZADO" && progress.percent === TIME_CAP
+                ? `. O progresso para em ${TIME_CAP}% até o grupo marcar como Finalizado.`
+                : ""}
+            </p>
+            <div className="flex flex-wrap items-center gap-2">
+              <EstimateForm action={setEstimatedHours} groupGameId={gg.id} current={gg.estimatedHours} />
+              <a href={howLongToBeatUrl(gg.game.name)} target="_blank" rel="noopener noreferrer" className="link text-xs">
+                Ver tempo na HowLongToBeat
+              </a>
+            </div>
+          </div>
           {!gg.game.steamAppId && (
             <CoverPicker
               action={setGroupGameCover}

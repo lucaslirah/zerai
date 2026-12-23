@@ -62,3 +62,22 @@ export function timeAgo(date: Date) {
   if (d < 30) return `há ${d} ${d === 1 ? "dia" : "dias"}`;
   return date.toLocaleDateString("pt-BR");
 }
+
+/** Barra de progresso de 0 a 100. */
+export function ProgressBar({ percent, label }: { percent: number; label?: string }) {
+  return (
+    <div className="flex items-center gap-2" title={label}>
+      <div
+        role="progressbar"
+        aria-valuenow={percent}
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-label={label ?? "Progresso"}
+        className="h-1.5 w-full min-w-16 overflow-hidden rounded-full bg-slate-800"
+      >
+        <div className="h-full rounded-full bg-emerald-500" style={{ width: `${percent}%` }} />
+      </div>
+      <span className="text-xs tabular-nums text-slate-400">{percent}%</span>
+    </div>
+  );
+}

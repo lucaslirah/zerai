@@ -148,6 +148,8 @@ model GroupGame {
   status       GameStatus             @default(QUERO_JOGAR)
   // Posição na fila do grupo. Menor = maior prioridade.
   position     Int
+  // Horas para zerar a história, informadas pelo grupo (fase 3).
+  estimatedHours Int?
   createdBy    User                   @relation(fields: [createdById], references: [id])
   createdById  String
   createdAt    DateTime               @default(now())

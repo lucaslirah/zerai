@@ -5,7 +5,8 @@ import { requireMember } from "@/lib/session";
 import { addGroupGame, moveGroupGame } from "@/app/actions/group-games";
 import { GameSearchForm } from "@/components/game-search-form";
 import { InviteLink } from "@/components/invite-link";
-import { Avatar, Cover, Loading, StatusBadge } from "@/components/ui";
+import { Avatar, Cover, Loading, ProgressBar, StatusBadge } from "@/components/ui";
+import { computeProgress, playedMinutesByGroupGame } from "@/lib/progress";
 import { formatSessionDateRelative } from "@/lib/datetime";
 import { after } from "next/server";
 import { expireProposals } from "@/lib/proposals";
@@ -44,6 +45,7 @@ async function GroupQueue({ params }: Pick<PageProps<"/g/[groupId]">, "params">)
     orderBy: { startsAt: "asc" },
     select: { groupGameId: true, startsAt: true },
   });
+  const played = await playedMinutesByGroupGame(games.map((g) => g.id));
   const nextSession = new Map<string, Date>();
   for (const s of upcoming) if (!nextSession.has(s.groupGameId)) nextSession.set(s.groupGameId, s.startsAt);
   const active = games.filter((g) => (ACTIVE as readonly string[]).includes(g.status));
@@ -97,6 +99,10 @@ async function GroupQueue({ params }: Pick<PageProps<"/g/[groupId]">, "params">)
                     <span className="text-xs text-amber-400">precisa de mais participantes</span>
                   )}
                 </div>
+                {(() => {
+                  const pr = computeProgress(gg.status, gg.estimatedHours, played.get(gg.id) ?? 0);
+                  return pr.percent !== null ? <ProgressBar percent={pr.percent} /> : null;
+                })()}
               </div>
               <div className="flex flex-col">
                 <MoveButton id={gg.id} direction="up" disabled={i === 0} />
